@@ -5,12 +5,18 @@
 :root{color-scheme:light dark;--bg:#eef3f2;--fg:#102523;--card:#fff;--ac:#14504a;--on:#fff}
 @media(prefers-color-scheme:dark){:root{--bg:#0e1b1a;--fg:#e4efed;--card:#172927;--ac:#7fd1c3;--on:#082522}}
 body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:34rem;margin:auto;padding:24px 16px}
-.pick,button,a.save{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--ac);color:var(--on);border:0;border-radius:10px;padding:14px;font:600 1rem system-ui;margin:12px 0;text-decoration:none}
-li{background:var(--card);list-style:none;padding:10px 12px;margin:4px 0;border-radius:8px;overflow-wrap:anywhere}ol{padding:0}audio{width:100%}
+.btn{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--ac);color:var(--on);border:0;border-radius:12px;padding:14px;font:600 1rem system-ui;margin:10px 0;text-decoration:none;cursor:pointer;transition:transform .1s,opacity .2s}
+.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5}.btn:focus-visible,.pick:focus-within{outline:3px solid var(--fg)}
+.pick{border:2px dashed var(--ac);background:none;color:var(--fg);padding:28px}
+.card{background:var(--card);padding:10px 14px;margin:8px 0;border-radius:12px;overflow-wrap:anywhere}
+select{width:100%;padding:12px;font:inherit;border-radius:10px}progress{width:100%;height:14px;accent-color:var(--ac)}audio{width:100%}
 [hidden]{display:none!important}
 </style></head><body>
-<h1>Slide Audio</h1><p>Turn the recordings in a PowerPoint into one audio file, in slide order. Your file stays on this device.</p>
-<label class="pick">Choose a .pptx file<input id="file" type="file" accept=".pptx" hidden></label>
-<p id="status" role="status"></p><ol id="list"></ol>
-<button id="go" hidden>Combine audio</button><audio id="player" controls hidden></audio><a id="save" class="save" hidden>Save audio file</a>
-<script src="pptx.js"></script><script src="app.js"></script></body></html>
+<h1>Slide Audio</h1><p>Your files stay on this device.</p>
+<label class="btn pick">Choose .pptx files<input id="file" type="file" accept=".pptx" multiple hidden></label>
+<div id="list"></div>
+<div id="actions" hidden>
+<label>Audio output<select id="mode"><option value="each">One MP3 per presentation</option><option value="all">Everything in one MP3</option><option value="clips">Separate MP3 per recording</option></select></label>
+<button class="btn" id="audio">Make audio</button><button class="btn" id="pdf">Make PDF</button></div>
+<progress id="bar" max="1" hidden></progress><p id="status" role="status"></p><div id="out"></div>
+<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script><script src="pptx.js"></script><script src="pdf.js"></script><script src="app.js"></script></body></html>

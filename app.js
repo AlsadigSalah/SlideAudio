@@ -1,42 +1,65 @@
-const $=id=>document.getElementById(id),RATE=22050;let clips=[],url;
-const say=t=>$('status').textContent=t;
+const $=id=>document.getElementById(id),RATE=22050;let decks=[],urls=[];
+const say=t=>$('status').textContent=t,tick=()=>new Promise(r=>setTimeout(r));
+const progress=(done,total,label)=>{$('bar').hidden=false;$('bar').value=done/total;say(`${label} (${Math.round(done/total*100)}%)`)};
+const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
+const busy=b=>['file','audio','pdf','mode'].forEach(i=>$(i).disabled=b);
+const clear=()=>{urls.forEach(URL.revokeObjectURL);urls=[];$('out').innerHTML=''};
+function output(blob,name){
+  const url=URL.createObjectURL(blob);urls.push(url);
+  const card=el('div',{className:'card'},el('div',{textContent:`${name} (${(blob.size/1048576).toFixed(1)} MB)`}));
+  if(blob.type.startsWith('audio'))card.append(el('audio',{controls:true,src:url,preload:'none'}));
+  card.append(el('a',{className:'btn',href:url,download:name,textContent:'Save'}));$('out').append(card);
+}
 $('file').onchange=async e=>{
-  const f=e.target.files[0]; if(!f)return;
-  $('list').innerHTML='';$('go').hidden=$('player').hidden=$('save').hidden=true;
-  try{
-    say('Reading slides…'); clips=await readClips(f);
-    clips.base=f.name.replace(/\.pptx$/i,'');
-    for(const c of clips){
-      const li=document.createElement('li'),l=document.createElement('label'),box=document.createElement('input');
-      box.type='checkbox';box.checked=true;c.box=box;
-      l.append(box,` Slide ${c.slide}: ${c.name}`);li.append(l);$('list').append(li);
-    }
-    say(clips.length?`Found ${clips.length} recordings. Untick any you don’t want, such as background music.`:'No embedded recordings found in this file.');
-    $('go').hidden=!clips.length;
-  }catch(err){say(err.message)}
-};
-$('go').onclick=async()=>{
-  $('go').disabled=true;$('player').hidden=$('save').hidden=true;
-  const parts=[],failed=[],ctx=new OfflineAudioContext(1,1,RATE);
-  for(const c of clips.filter(c=>c.box.checked)){
-    say(`Processing slide ${c.slide}…`);
+  const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  if(!files.length)return;
+  clear();busy(true);decks=[];$('list').innerHTML='';$('actions').hidden=true;const bad=[];
+  for(const [i,file] of files.entries()){
+    progress(i,files.length,'Reading '+file.name);
     try{
-      const a=await ctx.decodeAudioData(await c.load()),mono=new Int16Array(a.length);
-      const ch=[...Array(a.numberOfChannels)].map((_,i)=>a.getChannelData(i));
-      for(let i=0;i<a.length;i++){let s=0;for(const d of ch)s+=d[i];mono[i]=Math.max(-1,Math.min(1,s/ch.length))*32767;}
-      parts.push(mono);
-    }catch{failed.push(c.slide)}
+      const clips=await readClips(file),deck={file,clips,base:file.name.replace(/\.pptx$/i,'')};decks.push(deck);
+      const d=el('details',{className:'card'},el('summary',{textContent:`${file.name}: ${clips.length} recordings`}));
+      for(const c of clips){c.box=el('input',{type:'checkbox',checked:true});d.append(el('label',{},c.box,` Slide ${c.slide}: ${c.name}`),el('br'))}
+      $('list').append(d);
+    }catch{bad.push(file.name)}
   }
-  $('go').disabled=false;
-  if(!parts.length)return say('None of the selected recordings could be decoded.');
-  const bytes=parts.reduce((n,p)=>n+p.byteLength,0),h=new DataView(new ArrayBuffer(44));
-  const str=(o,s)=>[...s].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
-  str(0,'RIFF');h.setUint32(4,36+bytes,true);str(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);
-  h.setUint32(24,RATE,true);h.setUint32(28,RATE*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);str(36,'data');h.setUint32(40,bytes,true);
-  if(url)URL.revokeObjectURL(url);
-  url=URL.createObjectURL(new Blob([h,...parts],{type:'audio/wav'}));
-  $('player').src=$('save').href=url;$('save').download=clips.base+'.wav';
-  $('player').hidden=$('save').hidden=false;
-  say(failed.length?`Done, but these slides were skipped (unsupported format): ${failed.join(', ')}`:'Done. Your audio is ready.');
+  busy(false);$('bar').hidden=true;$('actions').hidden=!decks.length;
+  say(bad.length?'Could not read: '+bad.join(', '):'Ready. Tap a presentation to untick recordings.');
+};
+async function decode(clip){
+  const a=await new OfflineAudioContext(1,1,RATE).decodeAudioData(await clip.load()),out=new Int16Array(a.length);
+  const ch=[...Array(a.numberOfChannels)].map((_,i)=>a.getChannelData(i));
+  for(let i=0;i<a.length;i++){let s=0;for(const d of ch)s+=d[i];out[i]=Math.max(-1,Math.min(1,s/ch.length))*32767}
+  return out;
+}
+function mp3(){
+  const enc=new lamejs.Mp3Encoder(1,RATE,64),parts=[];
+  return {async add(pcm){for(let i=0;i<pcm.length;i+=115200){parts.push(enc.encodeBuffer(pcm.subarray(i,i+115200)));await tick()}},
+    blob(){parts.push(enc.flush());return new Blob(parts,{type:'audio/mpeg'})}};
+}
+$('audio').onclick=async()=>{
+  const mode=$('mode').value,jobs=decks.flatMap(d=>d.clips.filter(c=>c.box.checked).map(c=>({d,c})));
+  if(!jobs.length)return say('No recordings selected.');
+  clear();busy(true);const skipped=[];let cur,key,name,done=0;
+  const flush=()=>{if(cur)output(cur.blob(),name);cur=null};
+  try{
+    for(const [i,{d,c}] of jobs.entries()){
+      progress(i,jobs.length,`${d.base}, slide ${c.slide}`);
+      let pcm;try{pcm=await decode(c)}catch{skipped.push(`${d.base} slide ${c.slide}`);continue}
+      const k=mode==='all'?'all':mode==='each'?d:c;
+      if(k!==key){flush();key=k;cur=mp3();name=(mode==='all'?'combined':mode==='each'?d.base:`${d.base}-slide${c.slide}-${++done}`)+'.mp3'}
+      await cur.add(pcm);
+    }
+    flush();$('bar').value=1;say(skipped.length?'Done. Skipped: '+skipped.join(', '):'Done. Your audio is ready.');
+  }catch(err){say('Stopped: '+err.message)}
+  busy(false);
+};
+$('pdf').onclick=async()=>{
+  clear();busy(true);const bad=[];
+  for(const d of decks){
+    try{output(await toPdf(d.file,(i,n)=>progress(i,n,`${d.base}: page ${i+1} of ${n}`)),d.base+'.pdf')}
+    catch{bad.push(d.base)}
+  }
+  busy(false);$('bar').hidden=true;say(bad.length?'PDF failed for: '+bad.join(', '):'Done. Check each PDF before sharing it.');
 };
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
