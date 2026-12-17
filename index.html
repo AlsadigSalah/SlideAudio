@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Slide Audio</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#14504a">
+<style>
+:root{color-scheme:light dark;--bg:#eef3f2;--fg:#102523;--card:#fff;--ac:#14504a;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1b1a;--fg:#e4efed;--card:#172927;--ac:#7fd1c3;--on:#082522}}
+body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:34rem;margin:auto;padding:24px 16px}
+.pick,button,a.save{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--ac);color:var(--on);border:0;border-radius:10px;padding:14px;font:600 1rem system-ui;margin:12px 0;text-decoration:none}
+li{background:var(--card);list-style:none;padding:10px 12px;margin:4px 0;border-radius:8px;overflow-wrap:anywhere}ol{padding:0}audio{width:100%}
+[hidden]{display:none!important}
+</style></head><body>
+<h1>Slide Audio</h1><p>Turn the recordings in a PowerPoint into one audio file, in slide order. Your file stays on this device.</p>
+<label class="pick">Choose a .pptx file<input id="file" type="file" accept=".pptx" hidden></label>
+<p id="status" role="status"></p><ol id="list"></ol>
+<button id="go" hidden>Combine audio</button><audio id="player" controls hidden></audio><a id="save" class="save" hidden>Save audio file</a>
+<script src="pptx.js"></script><script src="app.js"></script></body></html>
