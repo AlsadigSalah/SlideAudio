@@ -7,16 +7,23 @@ async function openZip(blob){
   const buf=await blob.slice(off,off+size).arrayBuffer(),d=new DataView(buf),files={};
   for(let i=0,p=0;i<count;i++){
     const n=d.getUint16(p+28,true);
-    files[new TextDecoder().decode(new Uint8Array(buf,p+46,n))]={method:d.getUint16(p+10,true),size:d.getUint32(p+20,true),at:d.getUint32(p+42,true)};
+    files[new TextDecoder().decode(new Uint8Array(buf,p+46,n))]={n,method:d.getUint16(p+10,true),size:d.getUint32(p+20,true),at:d.getUint32(p+42,true)};
     p+=46+n+d.getUint16(p+30,true)+d.getUint16(p+32,true);
   }
+  let active=0;const waiting=[];
+  const slot=async()=>{while(active>=16)await new Promise(r=>waiting.push(r));active++};
+  const release=()=>{active--;waiting.shift()?.()};
   return async name=>{
     const f=files[name]; if(!f)return null;
-    const h=new DataView(await blob.slice(f.at,f.at+30).arrayBuffer());
-    const start=f.at+30+h.getUint16(26,true)+h.getUint16(28,true);
-    const data=blob.slice(start,start+f.size);
-    if(f.method===0)return data.arrayBuffer();
-    return new Response(data.stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    await slot();
+    try{
+      // one read covers header and data in most cases
+      const buf=await blob.slice(f.at,f.at+30+f.n+256+f.size).arrayBuffer(),h=new DataView(buf);
+      const start=30+h.getUint16(26,true)+h.getUint16(28,true);
+      const data=start+f.size<=buf.byteLength?buf.slice(start,start+f.size):await blob.slice(f.at+start,f.at+start+f.size).arrayBuffer();
+      if(f.method===0)return data;
+      return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
+    }finally{release()}
   };
 }
 const attr=(tag,name)=>(tag.match(new RegExp('(?:^|\\s)'+name+'="([^"]*)"'))||[])[1];
@@ -32,13 +39,14 @@ async function readClips(blob){
   };
   const main='ppt/presentation.xml',pr=await rels(main),clips=[];
   const ids=[...(await text(main)).matchAll(/<p:sldId\s[^>]*>/g)].map(m=>attr(m[0],'r:id'));
-  for(let i=0;i<ids.length;i++){
-    const path=pr[ids[i]],xml=await text(path),sr=await rels(path),seen=new Set();
+  const perSlide=await Promise.all(ids.map(async(id,i)=>{
+    const path=pr[id],[xml,sr]=await Promise.all([text(path),rels(path)]),seen=new Set(),found=[];
     for(const [t] of xml.matchAll(/<(?:a:audioFile|a:videoFile|p14:media)\s[^>]*>/g)){
       const target=sr[attr(t,'r:embed')||attr(t,'r:link')];
-      if(target&&!seen.has(target)){seen.add(target);clips.push({slide:i+1,name:target.split('/').pop(),load:()=>read(target)});}
+      if(target&&!seen.has(target)){seen.add(target);found.push({slide:i+1,name:target.split('/').pop(),load:()=>read(target)});}
     }
-  }
-  return clips;
+    return found;
+  }));
+  return perSlide.flat();
 }
 if(typeof module!=='undefined')module.exports={readClips};

@@ -17,7 +17,7 @@ pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}select{width:100%;
 <div id="list"></div>
 <div id="actions" hidden>
 <label>Audio output<select id="mode"><option value="each">One file per presentation</option><option value="all">Everything in one file</option><option value="clips">Separate file per recording</option></select></label>
-<label>Method<select id="method"><option value="copy">Instant join (original quality and size)</option><option value="small">Small file (re-encode, about 0.25 MB per minute)</option></select></label>
+<label>Method<select id="method"><option value="copy">Instant join (original quality and size)</option><option value="small" selected>Small file, MP3 (recommended)</option><option value="aac">Small file, AAC (phone hardware, can be slower)</option></select></label>
 <button class="btn" id="audio">Make audio file</button></div>
 <pre id="timing" class="card" hidden></pre><progress id="bar" max="1" hidden></progress><p id="status" role="status"></p><div id="out"></div><div id="saved"></div>
 <script src="pptx.js"></script><script src="m4a.js"></script><script src="app.js"></script></body></html>

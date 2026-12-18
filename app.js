@@ -22,19 +22,23 @@ $('file').onchange=async e=>{
   const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
   if(!files.length)return;
   clear();busy(true);decks=[];$('list').innerHTML='';$('actions').hidden=true;const bad=[];
-  for(const [i,file] of files.entries()){
-    progress(i,files.length,'Reading '+file.name);
+  const t0=performance.now();let finished=0;
+  const results=await Promise.all(files.map(async file=>{
     try{
-      const clips=await readClips(file),deck={file,clips,base:file.name.replace(/\.pptx$/i,'')};decks.push(deck);
-      const d=el('details',{className:'card'},el('summary',{textContent:`${file.name}: ${clips.length} recordings`}));
-      for(const c of clips){c.box=el('input',{type:'checkbox',checked:true});d.append(el('label',{},c.box,` Slide ${c.slide}: ${c.name}`),el('br'))}
-      $('list').append(d);
-    }catch{bad.push(file.name)}
+      const clips=await readClips(file);progress(++finished,files.length,'Read '+file.name);
+      return {file,clips,base:file.name.replace(/\.pptx$/i,'')};
+    }catch{progress(++finished,files.length,'Read '+file.name);bad.push(file.name)}
+  }));
+  for(const deck of results.filter(Boolean)){
+    decks.push(deck);
+    const d=el('details',{className:'card'},el('summary',{textContent:`${deck.file.name}: ${deck.clips.length} recordings`}));
+    for(const c of deck.clips){c.box=el('input',{type:'checkbox',checked:true});d.append(el('label',{},c.box,` Slide ${c.slide}: ${c.name}`),el('br'))}
+    $('list').append(d);
   }
   busy(false);$('bar').hidden=true;document.title='Slide Audio';$('actions').hidden=!decks.length;
-  pool();hwOK();const ts=performance.now();
+  pool();const ts=performance.now();
   prefetch=prepare(decks.flatMap(d=>d.clips),true).then(()=>{prepSel=performance.now()-ts});
-  say(bad.length?'Could not read: '+bad.join(', '):'Ready. Tap a presentation to untick recordings.');
+  say(bad.length?'Could not read: '+bad.join(', '):`Ready (read in ${((performance.now()-t0)/1000).toFixed(1)} s). Tap a presentation to untick recordings.`);
 };
 let prefBytes=0;
 async function prepare(clips,cap){
@@ -94,7 +98,7 @@ async function hwEncode(f32){
 // Persistent worker pool: decoding and MP3 encoding run in parallel
 function pool(){
   if(POOL)return POOL;
-  const n=Math.max(2,Math.min(6,(navigator.hardwareConcurrency||4)-1)),ws=[],cbs={};let id=0;
+  const n=Math.max(2,Math.min(4,navigator.hardwareConcurrency||2)),ws=[],cbs={};let id=0;
   for(let i=0;i<n;i++){const w=new Worker('worker.js');w.pending=0;
     w.onmessage=({data})=>{w.pending--;const c=cbs[data.id];delete cbs[data.id];data.error?c.rej(Error(data.error)):c.res(data)};
     w.onerror=()=>{for(const k in cbs)if(cbs[k].w===w){cbs[k].rej(Error('worker failed'));delete cbs[k]}};ws.push(w)}
@@ -110,7 +114,8 @@ $('audio').onclick=async()=>{
   clear();$('timing').hidden=true;busy(true);keepAwake();
   const t0=performance.now(),T={prep:0,dec:0,enc:0,mux:0,wdec:0,mdec:0},now=()=>performance.now();
   try{
-    const hw=await hwOK(),groups=new Map();
+    const hw=method==='aac'&&await hwOK(),groups=new Map();
+    if(!hw){RATE=RATE0;if(method!=='aac')hwInfo='not used (MP3 selected)'}
     say('Preparing recordings…');let t=now();
     await prefetch;await prepare(jobs.map(j=>j.c));T.prep=now()-t;
     jobs.forEach((j,n)=>{const k=mode==='all'?'all':mode==='each'?j.d:j.c;
