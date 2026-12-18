@@ -49,6 +49,7 @@ function pool(){
   return {n,encode:pcm=>new Promise((res,rej)=>{const w=ws.reduce((a,b)=>a.pending<=b.pending?a:b);w.pending++;cbs[++id]={res,rej};w.postMessage({id,pcm,rate:RATE},[pcm.buffer])}),
     stop:()=>ws.forEach(w=>w.terminate())};
 }
+const visible=()=>new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)});
 async function keepAwake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(working&&!document.hidden)keepAwake()});
 $('audio').onclick=async()=>{
@@ -58,7 +59,12 @@ $('audio').onclick=async()=>{
   clear();busy(true);keepAwake();const P=pool(),res=[],skipped=[];let next=0,done=0;
   const loop=async()=>{while(next<jobs.length){
     const i=next++,{d,c}=jobs[i];
-    try{res[i]=await P.encode(await decode(c))}catch{skipped.push(`${d.base} slide ${c.slide}`)}
+    let pcm;
+    for(let t=0;t<3&&!pcm;t++){
+      if(document.hidden){say('Paused. Return to the app to continue.');await visible()}
+      try{pcm=await decode(c)}catch{await new Promise(r=>setTimeout(r,300))}
+    }
+    try{if(!pcm)throw 0;res[i]=await P.encode(pcm)}catch{skipped.push(`${d.base} slide ${c.slide}`)}
     progress(++done,jobs.length,`Processed ${done} of ${jobs.length} recordings`);
   }};
   try{
