@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),RATE=22050;let decks=[],urls=[],lock,wor
 const say=t=>$('status').textContent=t;
 const progress=(done,total,label)=>{$('bar').hidden=false;$('bar').value=done/total;say(`${label} (${Math.round(done/total*100)}%)`);document.title=`${Math.round(done/total*100)}% Slide Audio`};
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
-const busy=b=>{working=b;['file','audio','mode'].forEach(i=>$(i).disabled=b)};
+const busy=b=>{working=b;['file','audio','mode','method'].forEach(i=>$(i).disabled=b)};
 const clear=()=>{urls.forEach(URL.revokeObjectURL);urls=[];$('out').innerHTML=''};
 // Saved results (survive closing the app)
 const db=new Promise(r=>{const q=indexedDB.open('slide-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)});
@@ -35,10 +35,23 @@ $('file').onchange=async e=>{
   say(bad.length?'Could not read: '+bad.join(', '):'Ready. Tap a presentation to untick recordings.');
 };
 async function decode(clip){
-  const a=await new OfflineAudioContext(1,1,RATE).decodeAudioData(await clip.load()),out=new Int16Array(a.length);
+  const a=await new OfflineAudioContext(1,1,RATE).decodeAudioData(await clip.load()),out=new Float32Array(a.length);
   const ch=[...Array(a.numberOfChannels)].map((_,i)=>a.getChannelData(i)),n=ch.length;
-  for(let i=0;i<a.length;i++){let s=0;for(let j=0;j<n;j++)s+=ch[j][i];out[i]=Math.max(-1,Math.min(1,s/n))*32767}
+  for(let i=0;i<a.length;i++){let s=0;for(let j=0;j<n;j++)s+=ch[j][i];out[i]=s/n}
   return out;
+}
+const toInt16=f=>Int16Array.from(f,x=>Math.max(-1,Math.min(1,x))*32767);
+const hwCfg={codec:'mp4a.40.2',sampleRate:RATE,numberOfChannels:1,bitrate:32000,aac:{format:'aac'}};
+const hwOK=async()=>{try{return !!window.AudioEncoder&&(await AudioEncoder.isConfigSupported(hwCfg)).supported}catch{return false}};
+async function hwEncode(f32){
+  const frames=[];let asc;
+  const enc=new AudioEncoder({error:e=>{throw e},output:(c,m)=>{const u=new Uint8Array(c.byteLength);c.copyTo(u);frames.push(u);
+    const d=m?.decoderConfig?.description;if(d)asc=(ArrayBuffer.isView(d)?new Uint8Array(d.buffer,d.byteOffset,d.byteLength):new Uint8Array(d)).slice()}});
+  enc.configure(hwCfg);
+  for(let o=0;o<f32.length;o+=48000){const x=f32.subarray(o,o+48000),ad=new AudioData({format:'f32',sampleRate:RATE,numberOfFrames:x.length,numberOfChannels:1,timestamp:Math.round(o/RATE*1e6),data:x});enc.encode(ad);ad.close()}
+  await enc.flush();enc.close();
+  if(!asc||!frames.length)throw Error('no output');
+  return {frames,asc};
 }
 // Worker pool: several MP3 encoders run in parallel
 function pool(){
@@ -53,30 +66,45 @@ const visible=()=>new Promise(r=>{const f=()=>{if(!document.hidden){document.rem
 async function keepAwake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(working&&!document.hidden)keepAwake()});
 $('audio').onclick=async()=>{
-  const mode=$('mode').value,jobs=decks.flatMap(d=>d.clips.filter(c=>c.box.checked).map(c=>({d,c})));
+  const mode=$('mode').value,method=$('method').value,jobs=decks.flatMap(d=>d.clips.filter(c=>c.box.checked).map(c=>({d,c})));
   if(!jobs.length)return say('No recordings selected.');
   if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
-  clear();busy(true);keepAwake();const P=pool(),res=[],skipped=[];let next=0,done=0;
-  const loop=async()=>{while(next<jobs.length){
-    const i=next++,{d,c}=jobs[i];
-    let pcm;
-    for(let t=0;t<3&&!pcm;t++){
-      if(document.hidden){say('Paused. Return to the app to continue.');await visible()}
-      try{pcm=await decode(c)}catch{await new Promise(r=>setTimeout(r,300))}
-    }
-    try{if(!pcm)throw 0;res[i]=await P.encode(pcm)}catch{skipped.push(`${d.base} slide ${c.slide}`)}
-    progress(++done,jobs.length,`Processed ${done} of ${jobs.length} recordings`);
-  }};
+  clear();busy(true);keepAwake();let P;
   try{
-    await Promise.all(Array.from({length:P.n+1},loop));
-    const groups=new Map();
-    jobs.forEach(({d,c},i)=>{if(!res[i])return;const k=mode==='all'?'all':mode==='each'?d:c;
-      if(!groups.has(k))groups.set(k,{name:(mode==='all'?'combined':mode==='each'?d.base:`${d.base}-slide${c.slide}-${i+1}`)+'.mp3',parts:[]});groups.get(k).parts.push(res[i])});
-    for(const g of groups.values()){const blob=new Blob(g.parts,{type:'audio/mpeg'});card(blob,g.name,$('out'));await store('readwrite',s=>s.add({name:g.name,blob}))}
-    say((groups.size?'Done. Your audio is ready.':'Nothing could be decoded.')+(skipped.length?' Skipped: '+skipped.join(', '):''));
-    if(groups.size&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
+    const hw=await hwOK(),groups=new Map();
+    jobs.forEach((j,n)=>{const k=mode==='all'?'all':mode==='each'?j.d:j.c;
+      if(!groups.has(k))groups.set(k,{jobs:[],name:mode==='all'?'combined':mode==='each'?j.d.base:`${j.d.base}-slide${j.c.slide}-${n+1}`});
+      j.g=groups.get(k);j.g.jobs.push(j)});
+    if(method==='copy'){
+      say('Checking recordings…');
+      for(const j of jobs)try{j.m=parseM4a(await j.c.load())}catch{}
+      for(const g of groups.values())g.copy=g.jobs.every(j=>j.m&&j.m.sig===g.jobs[0].m.sig);
+    }
+    const todo=jobs.filter(j=>!j.g.copy),skipped=[];let next=0,done=0;
+    if(todo.length&&!hw)P=pool();
+    const loop=async()=>{while(next<todo.length){
+      const j=todo[next++];let pcm;
+      for(let t=0;t<3&&!pcm;t++){
+        if(document.hidden){say('Paused. Return to the app to continue.');await visible()}
+        try{pcm=await decode(j.c)}catch{await new Promise(r=>setTimeout(r,300))}
+      }
+      try{if(!pcm)throw 0;j.out=hw?await hwEncode(pcm):await P.encode(toInt16(pcm))}catch{skipped.push(`${j.d.base} slide ${j.c.slide}`)}
+      progress(++done,todo.length,`Processed ${done} of ${todo.length} recordings`);
+    }};
+    if(todo.length)await Promise.all(Array.from({length:hw?3:P.n+1},loop));
+    for(const g of groups.values()){
+      const ok=g.jobs.filter(j=>g.copy?j.m:j.out);if(!ok.length)continue;
+      let blob,ext='.m4a';
+      if(g.copy)blob=muxM4a({...ok[0].m,frames:ok.flatMap(j=>j.m.frames)});
+      else if(hw)blob=muxM4a({asc:ok[0].out.asc,rate:RATE,ch:1,frames:ok.flatMap(j=>j.out.frames)});
+      else{blob=new Blob(ok.map(j=>j.out),{type:'audio/mpeg'});ext='.mp3'}
+      card(blob,g.name+ext,$('out'));await store('readwrite',s=>s.add({name:g.name+ext,blob}));
+    }
+    $('bar').value=1;const fb=method==='copy'&&todo.length;
+    say(($('out').children.length?'Done. Your audio is ready.':'Nothing could be processed.')+(fb?' Some recordings were not compatible for instant join, so they were re-encoded.':'')+(skipped.length?' Skipped: '+skipped.join(', '):''));
+    if($('out').children.length&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
   }catch(err){say('Stopped: '+err.message)}
-  P.stop();lock?.release?.();busy(false);document.title='Slide Audio';
+  P?.stop();lock?.release?.();busy(false);document.title='Slide Audio';
 };
 showSaved();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');
