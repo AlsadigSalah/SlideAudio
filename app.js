@@ -1,4 +1,4 @@
-const $=id=>document.getElementById(id),RATE=16000;let decks=[],urls=[],lock,working=false,prefetch=Promise.resolve(),prepSel=0,workerDec=true,POOL;
+const $=id=>document.getElementById(id),RATE0=16000;let RATE=RATE0,hwCfg,hwInfo='',hwBroken=false,decks=[],urls=[],lock,working=false,prefetch=Promise.resolve(),prepSel=0,workerDec=true,POOL;
 const say=t=>$('status').textContent=t;
 const progress=(done,total,label)=>{$('bar').hidden=false;$('bar').value=done/total;say(`${label} (${Math.round(done/total*100)}%)`);document.title=`${Math.round(done/total*100)}% Slide Audio`};
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
@@ -41,7 +41,7 @@ async function prepare(clips,cap){
   const todo=clips.filter(c=>!c.data);
   const loop=async()=>{while(todo.length&&!(cap&&prefBytes>4e8)){
     const c=todo.shift();c.data=await c.load();prefBytes+=c.data.byteLength;
-    try{c.m=parseM4a(c.data)}catch{c.m=null}
+    try{c.m=parseM4a(c.data)}catch(e){c.m=null;c.err=e instanceof TypeError?'not an MP4/M4A file':e.message}
   }};
   await Promise.all([loop(),loop(),loop(),loop()]);
 }
@@ -63,8 +63,17 @@ async function decodePcm(c,T){
   T.mdec++;return decodeMain(c);
 }
 const toInt16=f=>Int16Array.from(f,x=>Math.max(-1,Math.min(1,x))*32767);
-const hwCfg={codec:'mp4a.40.2',sampleRate:RATE,numberOfChannels:1,bitrate:32000,aac:{format:'aac'}};
-const hwOK=async()=>{try{return !!window.AudioEncoder&&(await AudioEncoder.isConfigSupported(hwCfg)).supported}catch{return false}};
+async function hwOK(){
+  if(hwBroken){hwInfo='hardware AAC failed, using MP3';return false}
+  if(hwCfg!==undefined)return !!hwCfg;
+  hwCfg=false;
+  if(!window.AudioEncoder){hwInfo='AudioEncoder missing in this browser';return false}
+  for(const r of [16000,24000,22050,32000,44100,48000]){
+    const c={codec:'mp4a.40.2',sampleRate:r,numberOfChannels:1,bitrate:32000,aac:{format:'aac'}};
+    try{if((await AudioEncoder.isConfigSupported(c)).supported){hwCfg=c;RATE=r;hwInfo=`AAC at ${r} Hz`;return true}}catch{}
+  }
+  hwInfo='AudioEncoder exists but AAC is not supported';return false;
+}
 async function hwEncode(f32){
   const frames=[];let asc,err;
   const enc=new AudioEncoder({error:e=>{err=e},output:(c,m)=>{const u=new Uint8Array(c.byteLength);c.copyTo(u);frames.push(u);
@@ -101,8 +110,8 @@ $('audio').onclick=async()=>{
       if(!groups.has(k))groups.set(k,{jobs:[],name:mode==='all'?'combined':mode==='each'?j.d.base:`${j.d.base}-slide${j.c.slide}-${n+1}`});
       j.g=groups.get(k);j.g.jobs.push(j)});
     if(method==='copy')for(const g of groups.values())g.copy=g.jobs.every(j=>j.c.m&&j.c.m.sig===g.jobs[0].c.m.sig);
-    const todo=jobs.filter(j=>!j.g.copy),skipped=[];let next=0,done=0;
-    const loop=async()=>{while(next<todo.length){
+    const todo=jobs.filter(j=>!j.g.copy),skipped=[];let next=0,done=0,hwFail=false;
+    const loop=async()=>{while(next<todo.length&&!hwFail){
       const j=todo[next++];let pcm;
       for(let k=0;k<3&&!pcm;k++){
         if(document.hidden){say('Paused. Return to the app to continue.');await visible()}
@@ -110,11 +119,12 @@ $('audio').onclick=async()=>{
       }
       try{
         if(!pcm)throw 0;const s=now();
-        j.out=hw?await hwEncode(pcm):(await pool().call({type:'mp3',pcm:toInt16(pcm),rate:RATE})).parts;T.enc+=now()-s;
-      }catch{skipped.push(`${j.d.base} slide ${j.c.slide}`)}
+        j.out=hw?await hwEncode(pcm).catch(()=>{throw Error('HWFAIL')}):(await pool().call({type:'mp3',pcm:toInt16(pcm),rate:RATE})).parts;T.enc+=now()-s;
+      }catch(e){if(e.message==='HWFAIL')hwFail=true;else skipped.push(`${j.d.base} slide ${j.c.slide}`)}
       progress(++done,todo.length,`Processed ${done} of ${todo.length} recordings`);
     }};
     if(todo.length)await Promise.all(Array.from({length:pool().n+1},loop));
+    if(hwFail)throw Error('HWFAIL');
     t=now();
     for(const g of groups.values()){
       const ok=g.jobs.filter(j=>g.copy?j.c.m:j.out);if(!ok.length)continue;
@@ -125,11 +135,16 @@ $('audio').onclick=async()=>{
       card(blob,g.name+ext,$('out'));await store('readwrite',s=>s.add({name:g.name+ext,blob}));
     }
     T.mux=now()-t;$('bar').value=1;
+    const ext={};jobs.forEach(j=>{const e=j.c.name.split('.').pop().toLowerCase();ext[e]=(ext[e]||0)+1});
+    const bad=jobs.find(j=>!j.c.m),gs=[...groups.values()],
+      diag=`Recording files: ${Object.entries(ext).map(([k,v])=>v+' x .'+k).join(', ')}\nInstant join possible: ${gs.filter(g=>g.copy).length} of ${gs.length} outputs${bad?` (first problem: ${bad.c.name}, ${bad.c.err})`:''}\nHardware encoder: ${hwInfo}`;
     const fb=method==='copy'&&todo.length,s=x=>(x/1000).toFixed(1)+' s';
     say(($('out').children.length?'Done. Your audio is ready.':'Nothing could be processed.')+(fb?' Some recordings were not compatible for instant join, so they were re-encoded.':'')+(skipped.length?' Skipped: '+skipped.join(', '):''));
-    $('timing').hidden=false;$('timing').textContent=`Timing\nTotal: ${s(now()-t0)}\nBackground reading (while choosing files): ${s(prepSel)}\nPreparing before start: ${s(T.prep)}\nDecoding: ${s(T.dec)} of work (${T.wdec} in workers, ${T.mdec} on main thread)\nEncoding: ${s(T.enc)} of work (${todo.length?hw?'hardware AAC':'MP3 workers':'none, instant join'})\nJoining and saving: ${s(T.mux)}\nDecoding and encoding overlap, so their work times can add up to more than the total.`;
+    $('timing').hidden=false;$('timing').textContent=`Timing\nTotal: ${s(now()-t0)}\nBackground reading (while choosing files): ${s(prepSel)}\nPreparing before start: ${s(T.prep)}\nDecoding: ${s(T.dec)} of work (${T.wdec} in workers, ${T.mdec} on main thread)\nEncoding: ${s(T.enc)} of work (${todo.length?hw?'hardware AAC':'MP3 workers':'none, instant join'})\nJoining and saving: ${s(T.mux)}\n${diag}\nDecoding and encoding overlap, so their work times can add up to more than the total.`;
     if($('out').children.length&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
-  }catch(err){say('Stopped: '+err.message)}
+  }catch(err){
+    if(err.message==='HWFAIL'){hwBroken=true;RATE=RATE0;return $('audio').onclick()}
+    say('Stopped: '+err.message)}
   decks.forEach(d=>d.clips.forEach(c=>{c.data=c.m=null}));prefBytes=0;prefetch=Promise.resolve();
   lock?.release?.();busy(false);document.title='Slide Audio';
 };
