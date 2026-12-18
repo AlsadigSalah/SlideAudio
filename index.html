@@ -9,7 +9,7 @@ body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max
 .btn:active{transform:scale(.97)}.btn:disabled{opacity:.5}.btn:focus-visible,.pick:focus-within{outline:3px solid var(--fg)}
 .pick{border:2px dashed var(--ac);background:none;color:var(--fg);padding:28px}
 .card{background:var(--card);padding:10px 14px;margin:8px 0;border-radius:12px;overflow-wrap:anywhere}
-select{width:100%;padding:12px;font:inherit;border-radius:10px}progress{width:100%;height:14px;accent-color:var(--ac)}audio{width:100%}
+pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}select{width:100%;padding:12px;font:inherit;border-radius:10px}progress{width:100%;height:14px;accent-color:var(--ac)}audio{width:100%}
 [hidden]{display:none!important}
 </style></head><body>
 <h1>Slide Audio</h1><p>Your files stay on this device. Keep the app open while it works.</p>
@@ -19,5 +19,5 @@ select{width:100%;padding:12px;font:inherit;border-radius:10px}progress{width:10
 <label>Audio output<select id="mode"><option value="each">One file per presentation</option><option value="all">Everything in one file</option><option value="clips">Separate file per recording</option></select></label>
 <label>Method<select id="method"><option value="copy">Instant join (original quality and size)</option><option value="small">Small file (re-encode, about 0.25 MB per minute)</option></select></label>
 <button class="btn" id="audio">Make audio file</button></div>
-<progress id="bar" max="1" hidden></progress><p id="status" role="status"></p><div id="out"></div><div id="saved"></div>
+<pre id="timing" class="card" hidden></pre><progress id="bar" max="1" hidden></progress><p id="status" role="status"></p><div id="out"></div><div id="saved"></div>
 <script src="pptx.js"></script><script src="m4a.js"></script><script src="app.js"></script></body></html>
