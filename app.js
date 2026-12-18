@@ -41,7 +41,8 @@ async function prepare(clips,cap){
   const todo=clips.filter(c=>!c.data);
   const loop=async()=>{while(todo.length&&!(cap&&prefBytes>4e8)){
     const c=todo.shift();c.data=await c.load();prefBytes+=c.data.byteLength;
-    try{c.m=parseM4a(c.data)}catch(e){c.m=null;c.err=e instanceof TypeError?'not an MP4/M4A file':e.message}
+    c.m=c.w=null;try{c.m=parseM4a(c.data)}catch(e){c.err=e instanceof TypeError?'not an MP4/M4A file':e.message}
+    if(!c.m)try{c.w=parseWav(c.data)}catch(e){c.err=e.message}
   }};
   await Promise.all([loop(),loop(),loop(),loop()]);
 }
@@ -52,6 +53,12 @@ async function decodeMain(c){
   return out;
 }
 async function decodePcm(c,T){
+  if(c.w){
+    try{
+      const w=c.w,r=await pool().call({type:'wav',data:c.data.slice(w.off,w.off+w.len),fmt:w.fmt,ch:w.ch,bits:w.bits,srate:w.rate,to:RATE});
+      T.wdec++;return r.pcm;
+    }catch{}
+  }
   if(c.m&&workerDec){
     try{
       const sizes=Uint32Array.from(c.m.frames,f=>f.length),data=new Uint8Array(sizes.reduce((s,x)=>s+x,0));
@@ -109,7 +116,7 @@ $('audio').onclick=async()=>{
     jobs.forEach((j,n)=>{const k=mode==='all'?'all':mode==='each'?j.d:j.c;
       if(!groups.has(k))groups.set(k,{jobs:[],name:mode==='all'?'combined':mode==='each'?j.d.base:`${j.d.base}-slide${j.c.slide}-${n+1}`});
       j.g=groups.get(k);j.g.jobs.push(j)});
-    if(method==='copy')for(const g of groups.values())g.copy=g.jobs.every(j=>j.c.m&&j.c.m.sig===g.jobs[0].c.m.sig);
+    if(method==='copy')for(const g of groups.values()){const f=g.jobs[0].c,same=k=>g.jobs.every(j=>j.c[k]&&j.c[k].sig===f[k].sig);g.copy=f.m&&same('m')?'m4a':f.w&&same('w')?'wav':false}
     const todo=jobs.filter(j=>!j.g.copy),skipped=[];let next=0,done=0,hwFail=false;
     const loop=async()=>{while(next<todo.length&&!hwFail){
       const j=todo[next++];let pcm;
@@ -127,17 +134,18 @@ $('audio').onclick=async()=>{
     if(hwFail)throw Error('HWFAIL');
     t=now();
     for(const g of groups.values()){
-      const ok=g.jobs.filter(j=>g.copy?j.c.m:j.out);if(!ok.length)continue;
+      const ok=g.jobs.filter(j=>g.copy||j.out);if(!ok.length)continue;
       let blob,ext='.m4a';
-      if(g.copy)blob=muxM4a({...ok[0].c.m,frames:ok.flatMap(j=>j.c.m.frames)});
+      if(g.copy==='wav'){blob=muxWav(ok[0].c.w,ok.map(j=>new Uint8Array(j.c.data,j.c.w.off,j.c.w.len)));ext='.wav'}
+      else if(g.copy)blob=muxM4a({...ok[0].c.m,frames:ok.flatMap(j=>j.c.m.frames)});
       else if(hw)blob=muxM4a({asc:ok[0].out.asc,rate:RATE,ch:1,frames:ok.flatMap(j=>j.out.frames)});
       else{blob=new Blob(ok.flatMap(j=>j.out),{type:'audio/mpeg'});ext='.mp3'}
       card(blob,g.name+ext,$('out'));await store('readwrite',s=>s.add({name:g.name+ext,blob}));
     }
     T.mux=now()-t;$('bar').value=1;
     const ext={};jobs.forEach(j=>{const e=j.c.name.split('.').pop().toLowerCase();ext[e]=(ext[e]||0)+1});
-    const bad=jobs.find(j=>!j.c.m),gs=[...groups.values()],
-      diag=`Recording files: ${Object.entries(ext).map(([k,v])=>v+' x .'+k).join(', ')}\nInstant join possible: ${gs.filter(g=>g.copy).length} of ${gs.length} outputs${bad?` (first problem: ${bad.c.name}, ${bad.c.err})`:''}\nHardware encoder: ${hwInfo}`;
+    const bad=jobs.find(j=>!j.c.m&&!j.c.w),gs=[...groups.values()],
+      diag=`Recording files: ${Object.entries(ext).map(([k,v])=>v+' x .'+k).join(', ')}\nInstant join possible: ${gs.filter(g=>g.copy).length} of ${gs.length} outputs${gs.some(g=>g.copy==='wav')?' (WAV, large files)':''}${bad?` (first problem: ${bad.c.name}, ${bad.c.err})`:''}\nHardware encoder: ${hwInfo}`;
     const fb=method==='copy'&&todo.length,s=x=>(x/1000).toFixed(1)+' s';
     say(($('out').children.length?'Done. Your audio is ready.':'Nothing could be processed.')+(fb?' Some recordings were not compatible for instant join, so they were re-encoded.':'')+(skipped.length?' Skipped: '+skipped.join(', '):''));
     $('timing').hidden=false;$('timing').textContent=`Timing\nTotal: ${s(now()-t0)}\nBackground reading (while choosing files): ${s(prepSel)}\nPreparing before start: ${s(T.prep)}\nDecoding: ${s(T.dec)} of work (${T.wdec} in workers, ${T.mdec} on main thread)\nEncoding: ${s(T.enc)} of work (${todo.length?hw?'hardware AAC':'MP3 workers':'none, instant join'})\nJoining and saving: ${s(T.mux)}\n${diag}\nDecoding and encoding overlap, so their work times can add up to more than the total.`;

@@ -41,4 +41,27 @@ function parseM4a(ab){
   }
   return {asc,rate,ch,frames,sig:[...asc].join()+':'+rate+':'+ch};
 }
-if(typeof module!=='undefined')module.exports={muxM4a,parseM4a};
+function parseWav(ab){
+  const d=new DataView(ab);
+  if(d.byteLength<12||d.getUint32(0)!==0x52494646||d.getUint32(8)!==0x57415645)throw Error('not a WAV file');
+  let p=12,f;
+  while(p+8<=d.byteLength){
+    const id=d.getUint32(p),z=d.getUint32(p+4,true);
+    if(id===0x666d7420){let t=d.getUint16(p+8,true);if(t===0xFFFE&&z>=26)t=d.getUint16(p+32,true);
+      f={fmt:t,ch:d.getUint16(p+10,true),rate:d.getUint32(p+12,true),bits:d.getUint16(p+22,true)}}
+    else if(id===0x64617461){
+      if(!f)throw Error('bad WAV');if(f.fmt!==1&&f.fmt!==3)throw Error('compressed WAV');
+      let len=Math.min(z,d.byteLength-p-8);len-=len%(f.ch*f.bits/8);
+      return {...f,off:p+8,len,sig:[f.fmt,f.ch,f.rate,f.bits].join()};
+    }
+    p+=8+z+(z&1);
+  }
+  throw Error('no audio data');
+}
+function muxWav(f,parts){
+  const len=parts.reduce((s,x)=>s+x.length,0),h=new DataView(new ArrayBuffer(44)),s=(o,t)=>[...t].forEach((c,i)=>h.setUint8(o+i,c.charCodeAt(0)));
+  s(0,'RIFF');h.setUint32(4,36+len,true);s(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,f.fmt,true);h.setUint16(22,f.ch,true);
+  h.setUint32(24,f.rate,true);h.setUint32(28,f.rate*f.ch*f.bits/8,true);h.setUint16(32,f.ch*f.bits/8,true);h.setUint16(34,f.bits,true);
+  s(36,'data');h.setUint32(40,len,true);return new Blob([h,...parts],{type:'audio/wav'});
+}
+if(typeof module!=='undefined')module.exports={muxM4a,parseM4a,parseWav,muxWav};
