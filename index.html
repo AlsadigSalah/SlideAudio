@@ -12,11 +12,11 @@ body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max
 select{width:100%;padding:12px;font:inherit;border-radius:10px}progress{width:100%;height:14px;accent-color:var(--ac)}audio{width:100%}
 [hidden]{display:none!important}
 </style></head><body>
-<h1>Slide Audio</h1><p>Your files stay on this device.</p>
+<h1>Slide Audio</h1><p>Your files stay on this device. Keep the app open while it works.</p>
 <label class="btn pick">Choose .pptx files<input id="file" type="file" accept=".pptx" multiple hidden></label>
 <div id="list"></div>
 <div id="actions" hidden>
 <label>Audio output<select id="mode"><option value="each">One MP3 per presentation</option><option value="all">Everything in one MP3</option><option value="clips">Separate MP3 per recording</option></select></label>
-<button class="btn" id="audio">Make audio</button><button class="btn" id="pdf">Make PDF</button></div>
-<progress id="bar" max="1" hidden></progress><p id="status" role="status"></p><div id="out"></div>
-<script src="https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js"></script><script src="pptx.js"></script><script src="pdf.js"></script><script src="app.js"></script></body></html>
+<button class="btn" id="audio">Make audio</button></div>
+<progress id="bar" max="1" hidden></progress><p id="status" role="status"></p><div id="out"></div><div id="saved"></div>
+<script src="pptx.js"></script><script src="app.js"></script></body></html>
