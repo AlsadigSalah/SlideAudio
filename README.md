@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="image.jpg" alt="Slide Audio: turn your PowerPoint recordings into one audio file" width="720">
+<img src="image.png" alt="Slide Audio: turn your PowerPoint recordings into one audio file" width="720">
 
 # Slide Audio
 
