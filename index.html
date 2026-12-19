@@ -2,22 +2,29 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Slide Audio</title>
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#14504a">
 <style>
-:root{color-scheme:light dark;--bg:#eef3f2;--fg:#102523;--card:#fff;--ac:#14504a;--on:#fff}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1b1a;--fg:#e4efed;--card:#172927;--ac:#7fd1c3;--on:#082522}}
+:root{color-scheme:light dark;--bg:#eef3f2;--fg:#102523;--card:#fff;--ac:#14504a;--on:#fff;--track:#cfdcda}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1b1a;--fg:#e4efed;--card:#172927;--ac:#7fd1c3;--on:#082522;--track:#26403d}}
 body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:34rem;margin:auto;padding:24px 16px}
 .btn{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--ac);color:var(--on);border:0;border-radius:12px;padding:14px;font:600 1rem system-ui;margin:10px 0;text-decoration:none;cursor:pointer;transition:transform .1s,opacity .2s}
 .btn:active{transform:scale(.97)}.btn:disabled{opacity:.5}.btn:focus-visible,.pick:focus-within{outline:3px solid var(--fg)}
-.pick{border:2px dashed var(--ac);background:none;color:var(--fg);padding:28px}
+.pick{border:2px dashed var(--ac);background:none;color:var(--fg);padding:28px}.ghost{background:none;color:var(--fg);border:2px solid var(--ac);padding:10px}
 .card{background:var(--card);padding:10px 14px;margin:8px 0;border-radius:12px;overflow-wrap:anywhere}
-pre{white-space:pre-wrap;font:13px/1.5 ui-monospace,monospace}select{width:100%;padding:12px;font:inherit;border-radius:10px}progress{width:100%;height:14px;accent-color:var(--ac)}audio{width:100%}
-[hidden]{display:none!important}
+.pop{animation:pop .35s ease-out}@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.96)}}
+select{width:100%;padding:12px;font:inherit;border-radius:10px}audio{width:100%}
+.ring{position:relative;width:150px;height:150px;margin:20px auto 8px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring circle{fill:none;stroke-width:10}.track{stroke:var(--track)}.val{stroke:var(--ac);stroke-linecap:round;stroke-dasharray:327;stroke-dashoffset:327;transition:stroke-dashoffset .4s}
+#pct{position:absolute;inset:0;display:grid;place-items:center;font:700 1.6rem system-ui}
+.spin svg{animation:rot 1s linear infinite}.spin .val{stroke-dasharray:90 400;stroke-dashoffset:0!important;transition:none}@keyframes rot{to{transform:rotate(270deg)}}
+@media(prefers-reduced-motion:reduce){.spin svg,.pop{animation:none}}
+#status{text-align:center}[hidden]{display:none!important}
 </style></head><body>
 <h1>Slide Audio</h1><p>Your files stay on this device. Keep the app open while it works.</p>
 <label class="btn pick">Choose .pptx files<input id="file" type="file" accept=".pptx" multiple hidden></label>
-<div id="list"></div>
+<div id="ring" class="ring" hidden><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle id="val" class="val" cx="60" cy="60" r="52"/></svg><span id="pct"></span></div>
+<p id="status" role="status"></p><div id="list"></div>
+<button class="btn ghost" id="all" hidden>Deselect all</button>
 <div id="actions" hidden>
-<label>Audio output<select id="mode"><option value="each">One file per presentation</option><option value="all">Everything in one file</option><option value="clips">Separate file per recording</option></select></label>
-<label>Method<select id="method"><option value="copy">Instant join (original quality and size)</option><option value="small" selected>Small file, MP3 (recommended)</option><option value="aac">Small file, AAC (phone hardware, can be slower)</option></select></label>
+<label>Audio output<select id="mode"><option value="combine" selected>Combine: all recordings in one ordered file</option><option value="separate">Separate: every recording on its own</option></select></label>
 <button class="btn" id="audio">Make audio file</button></div>
-<pre id="timing" class="card" hidden></pre><progress id="bar" max="1" hidden></progress><p id="status" role="status"></p><div id="out"></div><div id="saved"></div>
+<div id="out"></div><div id="saved"></div>
 <script src="pptx.js"></script><script src="m4a.js"></script><script src="app.js"></script></body></html>
