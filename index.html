@@ -41,7 +41,7 @@ audio{width:100%;margin:8px 0 2px}.pop{animation:pop .4s ease-out}@keyframes pop
 h2{font:800 1.3rem 'Nunito',system-ui,sans-serif;margin:28px 0 4px}
 @media(prefers-reduced-motion:reduce){.spin svg,.pop{animation:none}.btn{transition:none}}
 .ring.spin{width:64px;height:64px;margin:18px auto 6px}
-.row{display:flex;gap:12px}.row .btn{flex:1;margin:10px 0;padding-left:12px;padding-right:12px}
+.row{display:flex;gap:12px}#ctl{justify-content:center}#ctl .btn{flex:0 1 14rem}.row .btn{flex:1;margin:10px 0;padding-left:12px;padding-right:12px}
 .danger{background:linear-gradient(135deg,#fecdd3 0%,#fb7185 50%,#f43f5e 100%);color:#4c0519;box-shadow:0 8px 22px rgba(244,63,94,.35),inset 0 1px 0 rgba(255,255,255,.5)}
 .field{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:6px;padding:12px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .2s,transform .12s}
 .field:hover{background:rgba(255,255,255,.18)}.field:active{transform:scale(.98)}.field small{display:block;opacity:.75;font-weight:600;line-height:1.2}.field b{font-weight:800}
@@ -66,7 +66,7 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 <label class="btn pick">Choose .pptx files<input id="file" type="file" accept=".pptx" multiple hidden></label>
 <div id="ring" class="ring glass" hidden><svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9f6dc"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><circle class="track" cx="60" cy="60" r="52"/><circle id="val" class="val" cx="60" cy="60" r="52"/></svg><span id="pct"></span></div>
 <p id="status" role="status"></p>
-<div id="ctl" class="row" hidden><button class="btn alt" id="pause">Pause</button><button class="btn danger" id="cancel">Cancel</button></div><div id="list"></div>
+<div id="ctl" class="row" hidden><button class="btn danger" id="cancel">Cancel</button></div><div id="list"></div>
 <button class="btn alt" id="all" hidden>Deselect all</button>
 <div id="actions" hidden>
 <button class="field" id="modeBtn" aria-haspopup="dialog"><span><small>Audio output</small><b id="modeLbl">Combine</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>

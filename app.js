@@ -96,7 +96,7 @@ function pool(){
   for(let i=0;i<n;i++){const w=new Worker('worker.js');w.pending=0;
     w.onmessage=({data})=>{w.pending--;const c=cbs[data.id];delete cbs[data.id];data.error?c.rej(Error(data.error)):c.res(data)};
     w.onerror=()=>{for(const k in cbs)if(cbs[k].w===w){cbs[k].rej(Error('worker failed'));delete cbs[k]}};ws.push(w)}
-  return POOL={n,call:(msg,tr)=>new Promise((res,rej)=>{const w=ws.reduce((a,b)=>a.pending<=b.pending?a:b);w.pending++;cbs[++id]={res,rej,w};w.postMessage({...msg,id},tr)})};
+  return POOL={n,stop(){ws.forEach(w=>w.terminate());POOL=null},call:(msg,tr)=>new Promise((res,rej)=>{const w=ws.reduce((a,b)=>a.pending<=b.pending?a:b);w.pending++;cbs[++id]={res,rej,w};w.postMessage({...msg,id},tr)})};
 }
 const visible=()=>new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)});
 async function keepAwake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
@@ -110,27 +110,21 @@ document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-checked',o===b));
   setTimeout(()=>$('modeDlg').close(),160);
 });
-// Pause, resume and cancel
-const ctl={paused:false,cancel:false,waiters:[],pausedAt:0,etaAt:0};
-const wakeAll=()=>{ctl.waiters.splice(0).forEach(r=>r())};
-const gate=async()=>{while(ctl.paused&&!ctl.cancel)await new Promise(r=>ctl.waiters.push(r))};
-function setPaused(p){
-  if(p===ctl.paused)return;ctl.paused=p;$('pause').textContent=p?'Resume':'Pause';
-  if(p){ctl.pausedAt=performance.now();say('Paused. Tap Resume to continue.')}
-  else{const d=performance.now()-ctl.pausedAt;ctl.pausedMs+=d;ctl.etaAt+=d;wakeAll()}
-}
-$('pause').onclick=()=>setPaused(!ctl.paused);
+// Cancel: takes effect at once
+let R=null;
 $('cancel').onclick=()=>$('cdlg').showModal();
 $('keep').onclick=()=>$('cdlg').close();
-$('stop').onclick=()=>{$('cdlg').close();ctl.cancel=true;wakeAll()};
+$('stop').onclick=()=>{$('cdlg').close();if(R&&!R.cancel){R.cancel=true;R.abort();POOL?.stop()}};
 $('audio').onclick=async()=>{
   const jobs=decks.flatMap(d=>d.clips.filter(c=>c.box.checked).map(c=>({d,c})));
   if(!jobs.length)return say('No recordings selected.');
   if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
   clear();busy(true);keepAwake();ring(null);say('Preparing recordings…');focusOn($('ring'));
-  Object.assign(ctl,{paused:false,cancel:false,pausedMs:0,eta:null});$('pause').textContent='Pause';$('ctl').hidden=false;let away=false;
+  R={cancel:false,eta:null,etaAt:0};const run=R;let away=false;
+  const cancelled=new Promise((_,rej)=>{R.abort=()=>rej(new Error('CANCELLED'))});cancelled.catch(()=>{});
+  const guard=p=>Promise.race([p,cancelled]);$('ctl').hidden=false;
   try{
-    await prefetch;await prepare(jobs.map(j=>j.c));
+    await guard(prefetch.then(()=>prepare(jobs.map(j=>j.c))));
     const groups=new Map();
     jobs.forEach((j,n)=>{const k=mode==='combine'?j.d:j.c;
       if(!groups.has(k))groups.set(k,{jobs:[],name:mode==='combine'?j.d.base:`${j.d.base}-slide${j.c.slide}-${n+1}`});
@@ -138,22 +132,22 @@ $('audio').onclick=async()=>{
     const weight=j=>j.c.data?j.c.data.byteLength:1,total=jobs.reduce((s,j)=>s+weight(j),0),skipped=[];
     let next=0,doneW=0;const start=performance.now();
     ring(0);say('Estimating time left…');
-    tm=setInterval(()=>{if(ctl.eta!==null&&!ctl.paused&&!away)say(left(ctl.eta-(performance.now()-ctl.etaAt)/1000))},1000);
-    const loop=async()=>{while(next<jobs.length&&!ctl.cancel){
-      await gate();if(ctl.cancel)break;
+    tm=setInterval(()=>{if(run.eta!==null&&!away)say(left(run.eta-(performance.now()-run.etaAt)/1000))},1000);
+    const loop=async()=>{while(next<jobs.length&&!run.cancel){
       const j=jobs[next++];let pcm;
       for(let k=0;k<3&&!pcm;k++){
         if(document.hidden){away=true;say('Paused. Return to the app to continue.');await visible();away=false}
         try{pcm=await decodePcm(j.c)}catch{await new Promise(r=>setTimeout(r,300))}
       }
+      if(run.cancel)break;
       try{if(!pcm)throw 0;j.out=(await pool().call({type:'mp3',pcm:toInt16(pcm),rate:RATE})).parts}catch{skipped.push(`${j.d.base} slide ${j.c.slide}`)}
       doneW+=weight(j);ring(doneW/total);
-      if(ctl.cancel)break;
-      const now=performance.now(),active=(now-start-ctl.pausedMs-(ctl.paused?now-ctl.pausedAt:0))/1000,rest=active*(total-doneW)/doneW;
-      ctl.eta=ctl.eta===null?rest:ctl.eta*.6+rest*.4;ctl.etaAt=now;if(!ctl.paused&&!away)say(left(ctl.eta));
+      if(run.cancel)break;
+      const now=performance.now(),rest=((now-start)/1000)*(total-doneW)/doneW;
+      run.eta=run.eta===null?rest:run.eta*.6+rest*.4;run.etaAt=now;if(!away)say(left(run.eta));
     }};
-    await Promise.all(Array.from({length:pool().n+1},loop));
-    if(ctl.cancel)throw Error('CANCELLED');
+    await guard(Promise.all(Array.from({length:pool().n+1},loop)));
+    if(run.cancel)throw Error('CANCELLED');
     for(const g of groups.values()){
       const ok=g.jobs.filter(j=>j.out);if(!ok.length)continue;
       const blob=new Blob(ok.flatMap(j=>j.out),{type:'audio/mpeg'}),name=g.name+'.mp3';
@@ -164,7 +158,7 @@ $('audio').onclick=async()=>{
     if(made)focusOn($('out'),'start');
     if(made&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
   }catch(err){say(err.message==='CANCELLED'?'Cancelled. Nothing was saved.':'Stopped: '+err.message)}
-  clearInterval(tm);ring();$('ctl').hidden=true;ctl.paused=false;if($('cdlg').open)$('cdlg').close();
+  clearInterval(tm);ring();$('ctl').hidden=true;if($('cdlg').open)$('cdlg').close();
   decks.forEach(d=>d.clips.forEach(c=>{c.data=c.m=c.w=null}));prefBytes=0;prefetch=Promise.resolve();
   lock?.release?.();busy(false);
 };
