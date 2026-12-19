@@ -1,4 +1,4 @@
-const C='slide-audio-v14',F=['./','index.html','app.js','pptx.js','m4a.js','worker.js','manifest.json','icon-192.png','icon-512.png','https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'];
+const C='slide-audio-v15',F=['./','index.html','app.js','library.js','pptx.js','m4a.js','worker.js','manifest.json','icon-192.png','icon-512.png','https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js'];
 self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll(F.map(u=>new Request(u,{cache:'reload'})))))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==C).map(n=>caches.delete(n)))).then(()=>clients.claim())));
 self.addEventListener('fetch',e=>{

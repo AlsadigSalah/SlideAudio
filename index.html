@@ -60,8 +60,39 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 .opt[aria-checked=true] i::after{content:'';width:6px;height:11px;border:solid #04302b;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
 @media(prefers-reduced-motion:reduce){dialog[open]{animation:none}.opt,.field{transition:none}}
 [hidden]{display:none!important}
+.icon{position:relative;flex:none;width:46px;height:46px;border-radius:50%;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:inherit;display:grid;place-items:center;cursor:pointer;transition:transform .12s,background .2s}
+.icon:hover{background:rgba(255,255,255,.2)}.icon:active{transform:scale(.93)}.icon svg{width:22px;height:22px}header .icon{margin-left:auto}
+#badge{position:absolute;top:-5px;right:-5px;min-width:20px;height:20px;padding:0 5px;border-radius:99px;background:linear-gradient(135deg,#fecdd3,#f43f5e);color:#4c0519;font:800 .72rem/20px 'Nunito',system-ui,sans-serif;text-align:center}
+#scrim{position:fixed;inset:0;z-index:20;background:rgba(2,20,18,.55);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);opacity:0;pointer-events:none;transition:opacity .3s}#scrim.show{opacity:1;pointer-events:auto}
+#drawer{position:fixed;z-index:21;top:0;right:0;bottom:0;width:min(88vw,23rem);display:flex;flex-direction:column;padding:18px 16px;visibility:hidden;transform:translateX(105%);transition:transform .32s cubic-bezier(.2,.9,.3,1),visibility .32s;background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.04)),rgba(6,44,38,.9);-webkit-backdrop-filter:blur(26px) saturate(160%);backdrop-filter:blur(26px) saturate(160%);border-left:1px solid rgba(255,255,255,.25);box-shadow:-20px 0 60px rgba(0,0,0,.5)}
+#drawer.open{visibility:visible;transform:none}
+.dhead{display:flex;align-items:center;justify-content:space-between}.dhead h2{margin:0;font:800 1.3rem 'Nunito',system-ui,sans-serif}
+#flist{flex:1;overflow:auto;margin:6px -4px;padding:0 4px}
+.frow{display:flex;align-items:center;gap:8px;padding:10px 12px;margin:8px 0;border-radius:18px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14)}
+.finfo{flex:1;min-width:0;text-align:left;background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:2px 4px}
+.finfo b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}.finfo span{opacity:.75;font-size:.88rem}
+.empty{opacity:.75;text-align:center;margin:40px 12px}
+.link{background:none;border:0;color:#5eead4;font:800 .95rem 'Nunito',system-ui,sans-serif;cursor:pointer;align-self:flex-start;padding:6px 4px}
+.dfoot{padding-top:8px}.dfoot .btn{margin:6px 0 0}
+.pcard{padding:22px 20px;text-align:center}
+#pname{font:800 1.3rem 'Nunito',system-ui,sans-serif;margin:6px 0 2px;overflow-wrap:anywhere}#pmeta{margin:0 0 14px;opacity:.75;font-weight:600}
+#seek{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;margin:14px 0 8px;cursor:pointer;background:linear-gradient(90deg,#5eead4 var(--p,0%),rgba(255,255,255,.22) var(--p,0%));outline-offset:8px}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #14b8a6;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+#seek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #14b8a6}
+.times{display:flex;justify-content:space-between;font-weight:700;opacity:.85;font-variant-numeric:tabular-nums}
+.ctrls{display:flex;align-items:center;justify-content:center;gap:22px;margin:16px 0}
+.round{width:58px;height:58px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#04302b;font:800 .95rem 'Nunito',system-ui,sans-serif;background:linear-gradient(135deg,#b9f6dc,#34d399 50%,#14b8a6);box-shadow:0 8px 22px rgba(16,185,129,.35),inset 0 1px 0 rgba(255,255,255,.6);transition:transform .12s,filter .2s}
+.round:hover{filter:brightness(1.07)}.round:active{transform:scale(.92)}.round.big{width:86px;height:86px}.round.big svg{width:42%;height:42%}
+.round.soft{color:#effdf8;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);box-shadow:none}
+#play .i-pause,#play.playing .i-play{display:none}#play.playing .i-pause{display:block}
+.speeds{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 8px}
+.chip{border-radius:999px;padding:8px 14px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:inherit;font:800 .95rem 'Nunito',system-ui,sans-serif;cursor:pointer}
+.chip[aria-checked=true]{background:linear-gradient(135deg,#b9f6dc,#34d399);color:#04302b;border-color:transparent}
+.plabel{margin:14px 0 4px;font-weight:700;opacity:.8}
+@media(prefers-reduced-motion:reduce){#drawer,#scrim,.icon{transition:none}}
 </style></head><body><div class="wrap">
-<header><img src="icon-192.png" alt=""><h1>Slide Audio</h1></header>
+<header><img src="icon-192.png" alt=""><h1>Slide Audio</h1><button class="icon" id="menu" aria-label="Finished files" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="badge" hidden></span></button></header>
+<main id="home">
 <p class="sub">Turn your PowerPoint recordings into one audio file. Your files stay on this device. Keep the app open while it works.</p>
 <label class="btn pick">Choose .pptx files<input id="file" type="file" accept=".pptx" multiple hidden></label>
 <div id="ring" class="ring glass" hidden><svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9f6dc"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><circle class="track" cx="60" cy="60" r="52"/><circle id="val" class="val" cx="60" cy="60" r="52"/></svg><span id="pct"></span></div>
@@ -71,10 +102,26 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 <div id="actions" hidden>
 <button class="field" id="modeBtn" aria-haspopup="dialog"><span><small>Audio output</small><b id="modeLbl">Combine</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
 <button class="btn" id="audio">Make audio file</button></div>
-<div id="out"></div><div id="saved"></div></div>
+<div id="out"></div></main>
+<section id="player" hidden>
+<button class="btn alt" id="pback" style="width:auto;display:inline-block;padding:10px 22px;margin:6px 0 10px">&larr; Back</button>
+<div class="card pcard"><h2 id="pname" style="margin-top:6px"></h2><p id="pmeta"></p>
+<audio id="paudio" preload="metadata" style="display:none"></audio>
+<input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek"><div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
+<div class="ctrls"><button class="round soft" id="back10" aria-label="Back 10 seconds">&minus;10</button>
+<button class="round big" id="play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+<button class="round soft" id="fwd10" aria-label="Forward 10 seconds">+10</button></div>
+<div class="plabel">Speed</div><div class="speeds" id="speeds" role="radiogroup" aria-label="Playback speed"></div>
+<a class="btn" id="dl">Download</a><button class="btn alt" id="share" hidden>Share</button><button class="btn danger" id="pdel">Delete</button></div>
+</section></div>
+<div id="scrim"></div>
+<aside id="drawer" aria-label="Finished files"><div class="dhead"><h2>Finished files</h2><button class="icon" id="dclose" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+<button class="link" id="dsel" hidden>Select all</button><div id="flist"></div>
+<div class="dfoot"><button class="btn danger" id="dclear" disabled>Clear all</button></div></aside>
+<dialog id="ddlg"><h3>Delete files?</h3><p id="dmsg"></p><div class="row"><button class="btn alt" id="dkeep">Keep</button><button class="btn danger" id="dgo">Delete</button></div></dialog>
 <dialog id="modeDlg" aria-labelledby="mt"><h3 id="mt">Audio output</h3><p>How should your recordings be saved?</p>
 <div role="radiogroup" aria-labelledby="mt">
 <button class="opt" role="radio" aria-checked="true" data-v="combine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 12h18M7 8v8M12 5v14M17 8v8"/></svg><div><b>Combine</b><span>All recordings in one file, in slide order</span></div><i></i></button>
 <button class="opt" role="radio" aria-checked="false" data-v="separate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 6v12M12 4v16M19 6v12"/></svg><div><b>Separate</b><span>Every recording saved on its own</span></div><i></i></button></div></dialog>
 <dialog id="cdlg"><h3>Cancel processing?</h3><p>Your progress will be lost and nothing will be saved.</p><div class="row"><button class="btn alt" id="keep">Keep going</button><button class="btn danger" id="stop">Cancel it</button></div></dialog>
-<script src="pptx.js"></script><script src="m4a.js"></script><script src="app.js"></script></body></html>
+<script src="pptx.js"></script><script src="m4a.js"></script><script src="library.js"></script><script src="app.js"></script></body></html>

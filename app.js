@@ -11,18 +11,11 @@ function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills 
 const focusOn=(n,block='center')=>requestAnimationFrame(()=>n.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block}));
 const left=s=>{s=Math.max(1,Math.round(s));return s>=60?`${Math.floor(s/60)} min ${s%60} secs left`:s===1?'1 sec left':`${s} secs left`};
 // Saved results (survive closing the app)
-const db=new Promise(r=>{const q=indexedDB.open('slide-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);setTimeout(()=>r(null),3000)});
-const store=async(mode,fn)=>{const d=await db;if(!d)return;return new Promise(r=>{const q=fn(d.transaction('r',mode).objectStore('r'));q.onsuccess=()=>r(q.result);q.onerror=()=>r()})};
 function card(blob,name,target){
   const url=URL.createObjectURL(blob);urls.push(url);
   const c=el('div',{className:'card'},el('div',{textContent:`${name} (${(blob.size/1048576).toFixed(1)} MB)`}),
     el('audio',{controls:true,src:url,preload:'none'}),el('a',{className:'btn',href:url,download:name,textContent:'Save'}));
   target.append(c);
-}
-async function showSaved(){
-  $('saved').innerHTML='';const all=await store('readonly',s=>s.getAll())||[];if(!all.length)return;
-  $('saved').append(el('h2',{textContent:'Finished earlier'}),el('button',{className:'btn',textContent:'Clear saved files',onclick:async()=>{await store('readwrite',s=>s.clear());showSaved()}}));
-  all.forEach(r=>card(r.blob,r.name,$('saved')));
 }
 function sync(){
   for(const d of decks){
@@ -140,6 +133,7 @@ $('audio').onclick=async()=>{
         try{pcm=await decodePcm(j.c)}catch{await new Promise(r=>setTimeout(r,300))}
       }
       if(run.cancel)break;
+      if(pcm)j.dur=pcm.length/RATE;
       try{if(!pcm)throw 0;j.out=(await pool().call({type:'mp3',pcm:toInt16(pcm),rate:RATE})).parts}catch{skipped.push(`${j.d.base} slide ${j.c.slide}`)}
       doneW+=weight(j);ring(doneW/total);
       if(run.cancel)break;
@@ -151,7 +145,7 @@ $('audio').onclick=async()=>{
     for(const g of groups.values()){
       const ok=g.jobs.filter(j=>j.out);if(!ok.length)continue;
       const blob=new Blob(ok.flatMap(j=>j.out),{type:'audio/mpeg'}),name=g.name+'.mp3';
-      card(blob,name,$('out'));await store('readwrite',s=>s.add({name,blob}));
+      card(blob,name,$('out'));await lib.save({name,blob,date:Date.now(),dur:ok.reduce((s,j)=>s+(j.dur||0),0)});
     }
     const made=$('out').children.length;
     say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(skipped.length?' Skipped: '+skipped.join(', '):''));
@@ -162,5 +156,4 @@ $('audio').onclick=async()=>{
   decks.forEach(d=>d.clips.forEach(c=>{c.data=c.m=c.w=null}));prefBytes=0;prefetch=Promise.resolve();
   lock?.release?.();busy(false);
 };
-showSaved();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

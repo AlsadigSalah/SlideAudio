@@ -1,0 +1,128 @@
+<div align="center">
+
+<img src="og-image.jpg" alt="Slide Audio: turn your PowerPoint recordings into one audio file" width="720">
+
+# Slide Audio
+
+**Turn the narration recorded in your PowerPoint slides into one ordered audio file.**
+Free, private and works offline, right in your phone or computer browser.
+
+[![Live app](https://img.shields.io/badge/open-live%20app-14b8a6?style=for-the-badge)](https://alsadigsalah.github.io/SlideAudio/)
+![License: MIT](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)
+![No build, no server](https://img.shields.io/badge/no%20build-no%20server-0ea5e9?style=for-the-badge)
+
+</div>
+
+---
+
+## What is this?
+
+When you record narration in PowerPoint, every slide keeps its own audio clip hidden inside the `.pptx` file. Getting all of that audio out as a single track normally means exporting a video or extracting clips by hand.
+
+**Slide Audio does it in a few taps.** Pick a presentation, and the app finds every slide's recording, puts them in the exact order of the slides, and gives you one audio file (or the recordings separately).
+
+It is built for students, teachers, and presenters who want to listen to a lecture on the go, share only the audio, or reuse a narration.
+
+## Features
+
+- **Ordered by slide.** It reads the real slide order from the presentation, not the file names.
+- **Combine or separate.** One audio file per presentation, or every recording saved on its own.
+- **Several presentations at once.** Choose many `.pptx` files in one go.
+- **Pick what to include.** Untick any recording, such as background music, with Select all / Deselect all.
+- **Small output.** MP3, mono, 32 kbps. Speech takes roughly 0.25 MB per minute.
+- **Progress you can follow.** A percentage ring, a "secs left" estimate, and a Cancel button that stops immediately.
+- **Private by design.** Your files never leave your device. There is no upload and no account.
+- **Works offline.** After the first visit it runs without internet, and can be added to your home screen like an app.
+- **Fast.** Recordings are read, decoded, and encoded in parallel using background threads.
+- **Finished files are kept.** Tap the menu icon (top corner) to open a side panel with everything you've made. Select files to delete them, or clear them all.
+- **Built-in player page.** Open any finished file to play it with a seek bar, 10-second skip, speed control (0.75× to 2×), download, and share where your device supports it.
+
+## How to use
+
+1. Open **https://alsadigsalah.github.io/SlideAudio/**
+2. Tap **Choose .pptx files** and select one or more presentations.
+3. Review the recordings found. Untick any you don't want.
+4. Tap **Audio output** to choose *Combine* (default) or *Separate*.
+5. Tap **Make audio file**, keep the app open, and wait for the ring to finish.
+6. Play the result and tap **Save**, or find it later in the menu panel (top corner).
+
+### Install it like an app
+
+- **Android (Chrome):** menu, then *Add to Home screen* or *Install app*.
+- **iPhone (Safari):** Share, then *Add to Home Screen*.
+
+Open it once while online so everything is saved for offline use.
+
+## How it works
+
+A `.pptx` file is a ZIP archive. Slide Audio:
+
+1. Reads the ZIP directly in the browser (no libraries) and batches the small reads so large files open quickly.
+2. Reads `ppt/presentation.xml` and its relationships to get the true slide order.
+3. Finds each slide's audio relationships and loads the matching files from `ppt/media/`.
+4. Decodes each clip (WAV is read directly, AAC `.m4a` uses the browser's decoder), converts it to mono 16 kHz, and encodes it to MP3 in a pool of Web Workers.
+5. Joins the MP3 pieces in slide order, or keeps them separate.
+
+Everything runs locally in your browser.
+
+## Good to know
+
+- **Keep the app open while it works.** Phones pause web pages that are in the background, so processing waits until you come back. The screen is kept awake while it runs, and you get a notification when it finishes if you allow them.
+- **Quality is tuned for speech.** The small MP3 setting is not meant for music.
+- **Slides with several recordings** are included in order. Slides without audio are skipped.
+- **Very long presentations** use more memory, which can be a problem on older phones.
+- **Browsers:** developed and tested on Chrome for Android. Other modern browsers (Chrome, Edge, Firefox, Safari on iPhone) should work but have had less testing.
+- **First visit needs internet** to download the MP3 encoder and the fonts. After that, it works offline.
+
+## Privacy
+
+Your presentations are processed only in your browser. Nothing is uploaded and nothing is tracked. The only network requests are the one-time downloads of the MP3 encoder (from jsDelivr) and the fonts (from Google Fonts). Finished audio is stored on your device, in the browser's own storage, and you can delete it from the menu panel inside the app.
+
+## Project structure
+
+| File | Purpose |
+|---|---|
+| `index.html` | Page, styles, and dialogs |
+| `app.js` | Interface and processing flow |
+| `library.js` | Finished-files panel, storage, and the player page |
+| `pptx.js` | ZIP and PowerPoint reader |
+| `m4a.js` | Helpers for reading M4A and WAV files |
+| `worker.js` | Background thread for decoding and MP3 encoding |
+| `sw.js` | Service worker for offline use |
+| `manifest.json` | Installable app settings |
+| `og-image.jpg` | Preview image for shared links |
+
+It is plain HTML, CSS, and JavaScript with **no build step and no dependencies to install**.
+
+## Run it yourself
+
+Any static file server works:
+
+```bash
+git clone https://github.com/alsadigsalah/SlideAudio.git
+cd SlideAudio
+python3 -m http.server 8000
+```
+
+Then open `http://localhost:8000`. Service workers need `localhost` or HTTPS.
+
+To publish your own copy, push the files to a GitHub repository and turn on **Settings, Pages, Deploy from a branch**.
+
+## Roadmap
+
+- Optional higher quality MP3 setting
+- Option to combine several presentations into one file
+- A native Android app for true background processing
+
+## Contributing
+
+Bug reports and ideas are welcome. Open an issue and include your browser, your phone model if relevant, and what you expected to happen. If a presentation does not work, note whether its recordings are `.wav` or `.m4a` (you can check by renaming the file to `.zip` and looking in `ppt/media`).
+
+## Credits
+
+- [lamejs](https://github.com/zhuker/lamejs) for MP3 encoding (LGPL), loaded from a CDN.
+- [Nunito](https://fonts.google.com/specimen/Nunito) and [Playfair Display](https://fonts.google.com/specimen/Playfair+Display) from Google Fonts (SIL Open Font License).
+
+## License
+
+Released under the [MIT License](LICENSE).

@@ -1,1 +1,26 @@
-{"name":"Slide Audio","short_name":"Slide Audio","start_url":"./","display":"standalone","background_color":"#14504a","theme_color":"#14504a","icons":[{"src":"icon-192.png","sizes":"192x192","type":"image/png"},{"src":"icon-512.png","sizes":"512x512","type":"image/png"}]}
+{
+  "name": "Slide Audio",
+  "short_name": "Slide Audio",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#14504a",
+  "theme_color": "#14504a",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "description": "Turn the recordings in your PowerPoint slides into one ordered audio file. Private, free and works offline.",
+  "lang": "en",
+  "categories": [
+    "productivity",
+    "utilities"
+  ]
+}
