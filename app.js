@@ -3,7 +3,7 @@ let decks=[],urls=[],lock,working=false,prefetch=Promise.resolve(),workerDec=tru
 const say=t=>$('status').textContent=t;
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 const busy=b=>{working=b;['file','audio','modeBtn','all'].forEach(i=>$(i).disabled=b)};
-const clear=()=>{urls.forEach(URL.revokeObjectURL);urls=[];$('out').innerHTML=''};
+const clear=()=>lib.clearMini();
 function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills it
   $('ring').hidden=p===undefined;$('ring').classList.toggle('spin',p===null);
   if(typeof p==='number'){$('val').style.strokeDashoffset=C*(1-p);$('pct').textContent=Math.round(p*100)+'%'}else $('pct').textContent='';
@@ -11,12 +11,6 @@ function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills 
 const focusOn=(n,block='center')=>requestAnimationFrame(()=>n.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block}));
 const left=s=>{s=Math.max(1,Math.round(s));return s>=60?`${Math.floor(s/60)} min ${s%60} secs left`:s===1?'1 sec left':`${s} secs left`};
 // Saved results (survive closing the app)
-function card(blob,name,target){
-  const url=URL.createObjectURL(blob);urls.push(url);
-  const c=el('div',{className:'card'},el('div',{textContent:`${name} (${(blob.size/1048576).toFixed(1)} MB)`}),
-    el('audio',{controls:true,src:url,preload:'none'}),el('a',{className:'btn',href:url,download:name,textContent:'Save'}));
-  target.append(c);
-}
 function sync(){
   for(const d of decks){
     const n=d.clips.filter(c=>c.box.checked).length;
@@ -145,7 +139,7 @@ $('audio').onclick=async()=>{
     for(const g of groups.values()){
       const ok=g.jobs.filter(j=>j.out);if(!ok.length)continue;
       const blob=new Blob(ok.flatMap(j=>j.out),{type:'audio/mpeg'}),name=g.name+'.mp3';
-      card(blob,name,$('out'));await lib.save({name,blob,date:Date.now(),dur:ok.reduce((s,j)=>s+(j.dur||0),0)});
+      const dur=ok.reduce((s,j)=>s+(j.dur||0),0),id=await lib.save({name,blob,date:Date.now(),dur});lib.mini({id,name,blob,dur},$('out'));
     }
     const made=$('out').children.length;
     say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(skipped.length?' Skipped: '+skipped.join(', '):''));

@@ -35,6 +35,7 @@ It is built for students, teachers, and presenters who want to listen to a lectu
 - **Works offline.** After the first visit it runs without internet, and can be added to your home screen like an app.
 - **Fast.** Recordings are read, decoded, and encoded in parallel using background threads.
 - **Finished files are kept.** Tap the menu icon (top corner) to open a side panel with everything you've made. Select files to delete them, or clear them all.
+- **One player everywhere.** New results appear right on the home page in a compact player (play, seek, speed, save), and the same player opens full size from the menu panel.
 - **Built-in player page.** Open any finished file to play it with a seek bar, 10-second skip, speed control (0.75× to 2×), download, and share where your device supports it.
 
 ## How to use

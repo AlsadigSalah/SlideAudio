@@ -76,19 +76,26 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 .dfoot{padding-top:8px}.dfoot .btn{margin:6px 0 0}
 .pcard{padding:22px 20px;text-align:center}
 #pname{font:800 1.3rem 'Nunito',system-ui,sans-serif;margin:6px 0 2px;overflow-wrap:anywhere}#pmeta{margin:0 0 14px;opacity:.75;font-weight:600}
-#seek{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;margin:14px 0 8px;cursor:pointer;background:linear-gradient(90deg,#5eead4 var(--p,0%),rgba(255,255,255,.22) var(--p,0%));outline-offset:8px}
-#seek::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #14b8a6;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-#seek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #14b8a6}
+
+.seek{-webkit-appearance:none;appearance:none;width:100%;height:8px;border-radius:99px;margin:14px 0 8px;cursor:pointer;background:linear-gradient(90deg,#5eead4 var(--p,0%),rgba(255,255,255,.22) var(--p,0%));outline-offset:8px}
+
+.seek::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #14b8a6;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+
+.seek::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #14b8a6}
 .times{display:flex;justify-content:space-between;font-weight:700;opacity:.85;font-variant-numeric:tabular-nums}
 .ctrls{display:flex;align-items:center;justify-content:center;gap:22px;margin:16px 0}
 .round{width:58px;height:58px;border-radius:50%;border:0;display:grid;place-items:center;cursor:pointer;color:#04302b;font:800 .95rem 'Nunito',system-ui,sans-serif;background:linear-gradient(135deg,#b9f6dc,#34d399 50%,#14b8a6);box-shadow:0 8px 22px rgba(16,185,129,.35),inset 0 1px 0 rgba(255,255,255,.6);transition:transform .12s,filter .2s}
 .round:hover{filter:brightness(1.07)}.round:active{transform:scale(.92)}.round.big{width:86px;height:86px}.round.big svg{width:42%;height:42%}
 .round.soft{color:#effdf8;background:rgba(255,255,255,.14);border:1px solid rgba(255,255,255,.28);box-shadow:none}
-#play .i-pause,#play.playing .i-play{display:none}#play.playing .i-pause{display:block}
+.pbtn .i-pause,.pbtn.playing .i-play{display:none}.pbtn.playing .i-pause{display:block}
 .speeds{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:4px 0 8px}
 .chip{border-radius:999px;padding:8px 14px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.1);color:inherit;font:800 .95rem 'Nunito',system-ui,sans-serif;cursor:pointer}
 .chip[aria-checked=true]{background:linear-gradient(135deg,#b9f6dc,#34d399);color:#04302b;border-color:transparent}
 .plabel{margin:14px 0 4px;font-weight:700;opacity:.8}
+.mini{padding:14px 16px}.mtop{display:flex;align-items:center;gap:12px;text-align:left}.mini .round{width:50px;height:50px;flex:none}.mini .round svg{width:44%;height:44%}
+.mmeta{min-width:0;flex:1}.mmeta b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:800}.mmeta span{opacity:.75;font-size:.88rem}
+.mini .seek{margin:12px 0 6px}.mini .times{font-size:.88rem}
+.mrow{display:flex;gap:10px;align-items:center;margin-top:6px}.mrow .btn{flex:1;margin:0;padding:11px 16px;font-size:.95rem}.mrow .chip{flex:none;padding:10px 14px}
 @media(prefers-reduced-motion:reduce){#drawer,#scrim,.icon{transition:none}}
 </style></head><body><div class="wrap">
 <header><img src="icon-192.png" alt=""><h1>Slide Audio</h1><button class="icon" id="menu" aria-label="Finished files" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="badge" hidden></span></button></header>
@@ -107,9 +114,9 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 <button class="btn alt" id="pback" style="width:auto;display:inline-block;padding:10px 22px;margin:6px 0 10px">&larr; Back</button>
 <div class="card pcard"><h2 id="pname" style="margin-top:6px"></h2><p id="pmeta"></p>
 <audio id="paudio" preload="metadata" style="display:none"></audio>
-<input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek"><div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
+<input type="range" id="seek" class="seek" min="0" max="1000" value="0" step="1" aria-label="Seek"><div class="times"><span id="tcur">0:00</span><span id="tdur">0:00</span></div>
 <div class="ctrls"><button class="round soft" id="back10" aria-label="Back 10 seconds">&minus;10</button>
-<button class="round big" id="play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
+<button class="round big pbtn" id="play" aria-label="Play"><svg class="i-play" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
 <button class="round soft" id="fwd10" aria-label="Forward 10 seconds">+10</button></div>
 <div class="plabel">Speed</div><div class="speeds" id="speeds" role="radiogroup" aria-label="Playback speed"></div>
 <a class="btn" id="dl">Download</a><button class="btn alt" id="share" hidden>Share</button><button class="btn danger" id="pdel">Delete</button></div>
