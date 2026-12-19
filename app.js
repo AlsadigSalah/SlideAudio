@@ -2,7 +2,7 @@ const $=id=>document.getElementById(id),RATE=16000,C=2*Math.PI*52;
 let decks=[],urls=[],lock,working=false,prefetch=Promise.resolve(),workerDec=true,POOL,prefBytes=0,tm;
 const say=t=>$('status').textContent=t;
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
-const busy=b=>{working=b;['file','audio','mode','all'].forEach(i=>$(i).disabled=b)};
+const busy=b=>{working=b;['file','audio','modeBtn','all'].forEach(i=>$(i).disabled=b)};
 const clear=()=>{urls.forEach(URL.revokeObjectURL);urls=[];$('out').innerHTML=''};
 function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills it
   $('ring').hidden=p===undefined;$('ring').classList.toggle('spin',p===null);
@@ -11,7 +11,7 @@ function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills 
 const focusOn=(n,block='center')=>requestAnimationFrame(()=>n.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block}));
 const left=s=>{s=Math.max(1,Math.round(s));return s>=60?`${Math.floor(s/60)} min ${s%60} secs left`:s===1?'1 sec left':`${s} secs left`};
 // Saved results (survive closing the app)
-const db=new Promise(r=>{const q=indexedDB.open('slide-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)});
+const db=new Promise(r=>{const q=indexedDB.open('slide-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null);setTimeout(()=>r(null),3000)});
 const store=async(mode,fn)=>{const d=await db;if(!d)return;return new Promise(r=>{const q=fn(d.transaction('r',mode).objectStore('r'));q.onsuccess=()=>r(q.result);q.onerror=()=>r()})};
 function card(blob,name,target){
   const url=URL.createObjectURL(blob);urls.push(url);
@@ -28,7 +28,6 @@ function sync(){
   for(const d of decks){
     const n=d.clips.filter(c=>c.box.checked).length;
     d.sum.textContent=`${d.file.name}: ${n} of ${d.clips.length} recordings selected`;
-    d.all.checked=n===d.clips.length&&n>0;d.all.indeterminate=n>0&&n<d.clips.length;
   }
   $('all').textContent=decks.flatMap(d=>d.clips).every(c=>c.box.checked)?'Deselect all':'Select all';
 }
@@ -45,8 +44,8 @@ $('file').onchange=async e=>{
   }));
   for(const deck of results.filter(Boolean)){
     decks.push(deck);
-    deck.sum=el('summary');deck.all=el('input',{type:'checkbox',checked:true,onchange:()=>{deck.clips.forEach(c=>c.box.checked=deck.all.checked);sync()}});
-    const d=el('details',{className:'card pop',open:results.length===1},deck.sum,el('label',{},deck.all,' Select all'),el('br'));
+    deck.sum=el('summary');
+    const d=el('details',{className:'card pop',open:results.length===1},deck.sum);
     for(const c of deck.clips){c.box=el('input',{type:'checkbox',checked:true,onchange:sync});d.append(el('label',{},c.box,` Slide ${c.slide}: ${c.name}`),el('br'))}
     $('list').append(d);
   }
@@ -102,12 +101,34 @@ function pool(){
 const visible=()=>new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)});
 async function keepAwake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}
 document.addEventListener('visibilitychange',()=>{if(working&&!document.hidden)keepAwake()});
+let mode='combine';
+const MODES={combine:'Combine',separate:'Separate'};
+$('modeBtn').onclick=()=>$('modeDlg').showModal();
+for(const dlg of document.querySelectorAll('dialog'))dlg.onclick=e=>{if(e.target===dlg)dlg.close()};
+document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
+  mode=b.dataset.v;$('modeLbl').textContent=MODES[mode];
+  document.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-checked',o===b));
+  setTimeout(()=>$('modeDlg').close(),160);
+});
+// Pause, resume and cancel
+const ctl={paused:false,cancel:false,waiters:[],pausedAt:0,etaAt:0};
+const wakeAll=()=>{ctl.waiters.splice(0).forEach(r=>r())};
+const gate=async()=>{while(ctl.paused&&!ctl.cancel)await new Promise(r=>ctl.waiters.push(r))};
+function setPaused(p){
+  if(p===ctl.paused)return;ctl.paused=p;$('pause').textContent=p?'Resume':'Pause';
+  if(p){ctl.pausedAt=performance.now();say('Paused. Tap Resume to continue.')}
+  else{const d=performance.now()-ctl.pausedAt;ctl.pausedMs+=d;ctl.etaAt+=d;wakeAll()}
+}
+$('pause').onclick=()=>setPaused(!ctl.paused);
+$('cancel').onclick=()=>$('cdlg').showModal();
+$('keep').onclick=()=>$('cdlg').close();
+$('stop').onclick=()=>{$('cdlg').close();ctl.cancel=true;wakeAll()};
 $('audio').onclick=async()=>{
-  const mode=$('mode').value,jobs=decks.flatMap(d=>d.clips.filter(c=>c.box.checked).map(c=>({d,c})));
+  const jobs=decks.flatMap(d=>d.clips.filter(c=>c.box.checked).map(c=>({d,c})));
   if(!jobs.length)return say('No recordings selected.');
   if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
   clear();busy(true);keepAwake();ring(null);say('Preparing recordings…');focusOn($('ring'));
-  let eta=null,etaAt=0,paused=false;
+  Object.assign(ctl,{paused:false,cancel:false,pausedMs:0,eta:null});$('pause').textContent='Pause';$('ctl').hidden=false;let away=false;
   try{
     await prefetch;await prepare(jobs.map(j=>j.c));
     const groups=new Map();
@@ -117,19 +138,22 @@ $('audio').onclick=async()=>{
     const weight=j=>j.c.data?j.c.data.byteLength:1,total=jobs.reduce((s,j)=>s+weight(j),0),skipped=[];
     let next=0,doneW=0;const start=performance.now();
     ring(0);say('Estimating time left…');
-    tm=setInterval(()=>{if(eta!==null&&!paused)say(left(eta-(performance.now()-etaAt)/1000))},1000);
-    const loop=async()=>{while(next<jobs.length){
+    tm=setInterval(()=>{if(ctl.eta!==null&&!ctl.paused&&!away)say(left(ctl.eta-(performance.now()-ctl.etaAt)/1000))},1000);
+    const loop=async()=>{while(next<jobs.length&&!ctl.cancel){
+      await gate();if(ctl.cancel)break;
       const j=jobs[next++];let pcm;
       for(let k=0;k<3&&!pcm;k++){
-        if(document.hidden){paused=true;say('Paused. Return to the app to continue.');await visible();paused=false}
+        if(document.hidden){away=true;say('Paused. Return to the app to continue.');await visible();away=false}
         try{pcm=await decodePcm(j.c)}catch{await new Promise(r=>setTimeout(r,300))}
       }
       try{if(!pcm)throw 0;j.out=(await pool().call({type:'mp3',pcm:toInt16(pcm),rate:RATE})).parts}catch{skipped.push(`${j.d.base} slide ${j.c.slide}`)}
       doneW+=weight(j);ring(doneW/total);
-      const rest=((performance.now()-start)/1000)*(total-doneW)/doneW;
-      eta=eta===null?rest:eta*.6+rest*.4;etaAt=performance.now();if(!paused)say(left(eta));
+      if(ctl.cancel)break;
+      const now=performance.now(),active=(now-start-ctl.pausedMs-(ctl.paused?now-ctl.pausedAt:0))/1000,rest=active*(total-doneW)/doneW;
+      ctl.eta=ctl.eta===null?rest:ctl.eta*.6+rest*.4;ctl.etaAt=now;if(!ctl.paused&&!away)say(left(ctl.eta));
     }};
     await Promise.all(Array.from({length:pool().n+1},loop));
+    if(ctl.cancel)throw Error('CANCELLED');
     for(const g of groups.values()){
       const ok=g.jobs.filter(j=>j.out);if(!ok.length)continue;
       const blob=new Blob(ok.flatMap(j=>j.out),{type:'audio/mpeg'}),name=g.name+'.mp3';
@@ -139,8 +163,8 @@ $('audio').onclick=async()=>{
     say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(skipped.length?' Skipped: '+skipped.join(', '):''));
     if(made)focusOn($('out'),'start');
     if(made&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
-  }catch(err){say('Stopped: '+err.message)}
-  clearInterval(tm);ring();
+  }catch(err){say(err.message==='CANCELLED'?'Cancelled. Nothing was saved.':'Stopped: '+err.message)}
+  clearInterval(tm);ring();$('ctl').hidden=true;ctl.paused=false;if($('cdlg').open)$('cdlg').close();
   decks.forEach(d=>d.clips.forEach(c=>{c.data=c.m=c.w=null}));prefBytes=0;prefetch=Promise.resolve();
   lock?.release?.();busy(false);
 };

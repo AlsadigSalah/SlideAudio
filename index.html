@@ -3,9 +3,8 @@
 <meta name="description" content="Turn the recordings in your PowerPoint slides into one ordered audio file. Free, private and works offline.">
 <meta property="og:type" content="website"><meta property="og:title" content="Slide Audio">
 <meta property="og:description" content="Turn the recordings in your PowerPoint slides into one ordered audio file.">
-<!-- Replace USERNAME and REPO below with your GitHub Pages address -->
 <meta property="og:image" content="https://alsadigsalah.github.io/SlideAudio/og-image.jpg">
-<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:url" content="https://alsadigsalah.github.io/SlideAudio/"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://alsadigsalah.github.io/SlideAudio/og-image.jpg">
 <link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#06302b">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -41,16 +40,41 @@ audio{width:100%;margin:8px 0 2px}.pop{animation:pop .4s ease-out}@keyframes pop
 #ring,#list,#out,#saved{scroll-margin-top:16px}
 h2{font:800 1.3rem 'Nunito',system-ui,sans-serif;margin:28px 0 4px}
 @media(prefers-reduced-motion:reduce){.spin svg,.pop{animation:none}.btn{transition:none}}
+.ring.spin{width:64px;height:64px;margin:18px auto 6px}
+.row{display:flex;gap:12px}.row .btn{flex:1;margin:10px 0;padding-left:12px;padding-right:12px}
+.danger{background:linear-gradient(135deg,#fecdd3 0%,#fb7185 50%,#f43f5e 100%);color:#4c0519;box-shadow:0 8px 22px rgba(244,63,94,.35),inset 0 1px 0 rgba(255,255,255,.5)}
+.field{display:flex;align-items:center;justify-content:space-between;width:100%;margin-top:6px;padding:12px 22px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:background .2s,transform .12s}
+.field:hover{background:rgba(255,255,255,.18)}.field:active{transform:scale(.98)}.field small{display:block;opacity:.75;font-weight:600;line-height:1.2}.field b{font-weight:800}
+.field svg{width:22px;height:22px;opacity:.8}.field:disabled{opacity:.5}
+dialog{border:1px solid rgba(255,255,255,.28);border-radius:28px;padding:22px;width:min(92vw,26rem);color:#effdf8;background:linear-gradient(160deg,rgba(255,255,255,.18),rgba(255,255,255,.05)),rgba(7,52,45,.78);-webkit-backdrop-filter:blur(24px) saturate(160%);backdrop-filter:blur(24px) saturate(160%);box-shadow:0 24px 70px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.3)}
+dialog::backdrop{background:rgba(2,20,18,.55);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+dialog[open]{animation:dlg .3s cubic-bezier(.2,.9,.3,1.15)}@keyframes dlg{from{opacity:0;transform:translateY(26px) scale(.92)}}
+dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p{margin:0 0 14px;opacity:.82}
+.opt{display:flex;gap:14px;align-items:center;width:100%;margin:10px 0;padding:14px 16px;border-radius:22px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:inherit;font:inherit;text-align:left;cursor:pointer;transition:transform .12s,background .2s,border-color .2s,box-shadow .2s}
+.opt:hover{background:rgba(255,255,255,.14)}.opt:active{transform:scale(.98)}
+.opt[aria-checked=true]{border-color:#5eead4;background:rgba(94,234,212,.16);box-shadow:0 0 0 4px rgba(94,234,212,.16)}
+.opt svg{flex:none;width:46px;height:46px;padding:11px;border-radius:15px;background:linear-gradient(135deg,#b9f6dc,#14b8a6);color:#04302b}
+.opt b{display:block;font-weight:800}.opt span{opacity:.82;font-size:.92rem;line-height:1.3;display:block}
+.opt i{margin-left:auto;flex:none;width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.4);display:grid;place-items:center}
+.opt[aria-checked=true] i{background:linear-gradient(135deg,#b9f6dc,#34d399);border-color:transparent}
+.opt[aria-checked=true] i::after{content:'';width:6px;height:11px;border:solid #04302b;border-width:0 3px 3px 0;transform:rotate(45deg) translate(-1px,-1px)}
+@media(prefers-reduced-motion:reduce){dialog[open]{animation:none}.opt,.field{transition:none}}
 [hidden]{display:none!important}
 </style></head><body><div class="wrap">
 <header><img src="icon-192.png" alt=""><h1>Slide Audio</h1></header>
 <p class="sub">Turn your PowerPoint recordings into one audio file. Your files stay on this device. Keep the app open while it works.</p>
 <label class="btn pick">Choose .pptx files<input id="file" type="file" accept=".pptx" multiple hidden></label>
 <div id="ring" class="ring glass" hidden><svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9f6dc"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><circle class="track" cx="60" cy="60" r="52"/><circle id="val" class="val" cx="60" cy="60" r="52"/></svg><span id="pct"></span></div>
-<p id="status" role="status"></p><div id="list"></div>
+<p id="status" role="status"></p>
+<div id="ctl" class="row" hidden><button class="btn alt" id="pause">Pause</button><button class="btn danger" id="cancel">Cancel</button></div><div id="list"></div>
 <button class="btn alt" id="all" hidden>Deselect all</button>
 <div id="actions" hidden>
-<label>Audio output<select id="mode"><option value="combine" selected>Combine: all recordings in one ordered file</option><option value="separate">Separate: every recording on its own</option></select></label>
+<button class="field" id="modeBtn" aria-haspopup="dialog"><span><small>Audio output</small><b id="modeLbl">Combine</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
 <button class="btn" id="audio">Make audio file</button></div>
 <div id="out"></div><div id="saved"></div></div>
+<dialog id="modeDlg" aria-labelledby="mt"><h3 id="mt">Audio output</h3><p>How should your recordings be saved?</p>
+<div role="radiogroup" aria-labelledby="mt">
+<button class="opt" role="radio" aria-checked="true" data-v="combine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 12h18M7 8v8M12 5v14M17 8v8"/></svg><div><b>Combine</b><span>All recordings in one file, in slide order</span></div><i></i></button>
+<button class="opt" role="radio" aria-checked="false" data-v="separate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 6v12M12 4v16M19 6v12"/></svg><div><b>Separate</b><span>Every recording saved on its own</span></div><i></i></button></div></dialog>
+<dialog id="cdlg"><h3>Cancel processing?</h3><p>Your progress will be lost and nothing will be saved.</p><div class="row"><button class="btn alt" id="keep">Keep going</button><button class="btn danger" id="stop">Cancel it</button></div></dialog>
 <script src="pptx.js"></script><script src="m4a.js"></script><script src="app.js"></script></body></html>
