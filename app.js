@@ -8,6 +8,7 @@ function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills 
   $('ring').hidden=p===undefined;$('ring').classList.toggle('spin',p===null);
   if(typeof p==='number'){$('val').style.strokeDashoffset=C*(1-p);$('pct').textContent=Math.round(p*100)+'%'}else $('pct').textContent='';
 }
+const focusOn=(n,block='center')=>requestAnimationFrame(()=>n.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block}));
 const left=s=>{s=Math.max(1,Math.round(s));return s>=60?`${Math.floor(s/60)} min ${s%60} secs left`:s===1?'1 sec left':`${s} secs left`};
 // Saved results (survive closing the app)
 const db=new Promise(r=>{const q=indexedDB.open('slide-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('r',{autoIncrement:true});q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)});
@@ -36,7 +37,7 @@ $('file').onchange=async e=>{
   const files=[...e.target.files].sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));e.target.value='';
   if(!files.length)return;
   clear();busy(true);decks=[];$('list').innerHTML='';$('actions').hidden=$('all').hidden=true;
-  ring(null);say('Reading your presentation…');
+  ring(null);say('Reading your presentation…');focusOn($('ring'));
   const bad=[];let finished=0;
   const results=await Promise.all(files.map(async file=>{
     try{const clips=await readClips(file);say(`Read ${++finished} of ${files.length} files…`);return {file,clips,base:file.name.replace(/\.pptx$/i,'')}}
@@ -53,6 +54,7 @@ $('file').onchange=async e=>{
   const total=decks.reduce((n,d)=>n+d.clips.length,0);
   $('actions').hidden=!total;$('all').hidden=!total;
   say(bad.length?'Could not read: '+bad.join(', '):total?`Ready. ${total} recordings found.`:'No recordings found in this file.');
+  if(total)focusOn($('list'),'start');
   if(total){pool();prefetch=prepare(decks.flatMap(d=>d.clips),true)}
 };
 async function prepare(clips,cap){
@@ -104,7 +106,7 @@ $('audio').onclick=async()=>{
   const mode=$('mode').value,jobs=decks.flatMap(d=>d.clips.filter(c=>c.box.checked).map(c=>({d,c})));
   if(!jobs.length)return say('No recordings selected.');
   if('Notification' in window&&Notification.permission==='default')Notification.requestPermission();
-  clear();busy(true);keepAwake();ring(null);say('Preparing recordings…');
+  clear();busy(true);keepAwake();ring(null);say('Preparing recordings…');focusOn($('ring'));
   let eta=null,etaAt=0,paused=false;
   try{
     await prefetch;await prepare(jobs.map(j=>j.c));
@@ -135,6 +137,7 @@ $('audio').onclick=async()=>{
     }
     const made=$('out').children.length;
     say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(skipped.length?' Skipped: '+skipped.join(', '):''));
+    if(made)focusOn($('out'),'start');
     if(made&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
   }catch(err){say('Stopped: '+err.message)}
   clearInterval(tm);ring();

@@ -1,30 +1,56 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Slide Audio</title>
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#14504a">
+<meta name="description" content="Turn the recordings in your PowerPoint slides into one ordered audio file. Free, private and works offline.">
+<meta property="og:type" content="website"><meta property="og:title" content="Slide Audio">
+<meta property="og:description" content="Turn the recordings in your PowerPoint slides into one ordered audio file.">
+<!-- Replace USERNAME and REPO below with your GitHub Pages address -->
+<meta property="og:image" content="https://USERNAME.github.io/REPO/og-image.png">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="https://USERNAME.github.io/REPO/og-image.png">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#06302b">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Playfair+Display:ital,wght@1,800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:#eef3f2;--fg:#102523;--card:#fff;--ac:#14504a;--on:#fff;--track:#cfdcda}
-@media(prefers-color-scheme:dark){:root{--bg:#0e1b1a;--fg:#e4efed;--card:#172927;--ac:#7fd1c3;--on:#082522;--track:#26403d}}
-body{font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg);max-width:34rem;margin:auto;padding:24px 16px}
-.btn{display:block;width:100%;box-sizing:border-box;text-align:center;background:var(--ac);color:var(--on);border:0;border-radius:12px;padding:14px;font:600 1rem system-ui;margin:10px 0;text-decoration:none;cursor:pointer;transition:transform .1s,opacity .2s}
-.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5}.btn:focus-visible,.pick:focus-within{outline:3px solid var(--fg)}
-.pick{border:2px dashed var(--ac);background:none;color:var(--fg);padding:28px}.ghost{background:none;color:var(--fg);border:2px solid var(--ac);padding:10px}
-.card{background:var(--card);padding:10px 14px;margin:8px 0;border-radius:12px;overflow-wrap:anywhere}
-.pop{animation:pop .35s ease-out}@keyframes pop{from{opacity:0;transform:translateY(12px) scale(.96)}}
-select{width:100%;padding:12px;font:inherit;border-radius:10px}audio{width:100%}
-.ring{position:relative;width:150px;height:150px;margin:20px auto 8px}.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
-.ring circle{fill:none;stroke-width:10}.track{stroke:var(--track)}.val{stroke:var(--ac);stroke-linecap:round;stroke-dasharray:327;stroke-dashoffset:327;transition:stroke-dashoffset .4s}
-#pct{position:absolute;inset:0;display:grid;place-items:center;font:700 1.6rem system-ui}
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html{background:#04201e}
+body{margin:0;min-height:100vh;color:#effdf8;font:16px/1.5 'Nunito',system-ui,sans-serif;
+ background:radial-gradient(50rem 34rem at 0% -8%,rgba(16,185,129,.5),transparent 70%),radial-gradient(44rem 36rem at 105% 12%,rgba(14,165,233,.35),transparent 70%),radial-gradient(46rem 40rem at 50% 112%,rgba(52,211,153,.38),transparent 70%),linear-gradient(160deg,#04201e,#0a3d36 55%,#06302b);background-attachment:fixed}
+.wrap{max-width:34rem;margin:auto;padding:28px 16px 64px}
+header{display:flex;align-items:center;gap:14px;margin-bottom:6px}header img{width:52px;height:52px;border-radius:14px;box-shadow:0 6px 20px rgba(0,0,0,.35)}
+h1{margin:0;font:italic 800 2.5rem/1.1 'Playfair Display',Georgia,serif;letter-spacing:.2px}
+.sub{margin:4px 0 18px;opacity:.85}
+.glass,.card{background:rgba(255,255,255,.10);-webkit-backdrop-filter:blur(18px) saturate(150%);backdrop-filter:blur(18px) saturate(150%);border:1px solid rgba(255,255,255,.22);border-radius:22px;box-shadow:0 8px 32px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.28)}
+.card{padding:12px 18px;margin:12px 0;overflow-wrap:anywhere}
+.btn{display:block;width:100%;text-align:center;border:0;border-radius:999px;padding:15px 28px;margin:14px 0;font:800 1.05rem 'Nunito',system-ui,sans-serif;color:#04302b;text-decoration:none;cursor:pointer;
+ background:linear-gradient(135deg,#b9f6dc 0%,#34d399 48%,#14b8a6 100%);box-shadow:0 8px 22px rgba(16,185,129,.35),inset 0 1px 0 rgba(255,255,255,.6);transition:transform .12s,filter .2s,box-shadow .2s}
+.btn:hover{filter:brightness(1.07)}.btn:active{transform:scale(.97)}.btn:disabled{opacity:.5;filter:grayscale(.3)}
+.btn:focus-visible,.pick:focus-within{outline:3px solid #fff;outline-offset:3px}
+.alt{background:linear-gradient(135deg,#bae6fd 0%,#5eead4 52%,#34d399 100%)}
+select{width:100%;margin-top:6px;padding:13px 20px;border-radius:999px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.12);color:#effdf8;font:700 1rem 'Nunito',system-ui,sans-serif}
+option{color:#04302b;background:#e6fffa}
+input[type=checkbox]{accent-color:#34d399;width:18px;height:18px;vertical-align:-3px;margin-right:6px}
+summary{font-weight:800;cursor:pointer;margin:4px 0}details label{display:block;padding:3px 0}
+audio{width:100%;margin:8px 0 2px}.pop{animation:pop .4s ease-out}@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.96)}}
+.ring{position:relative;width:160px;height:160px;margin:22px auto 8px;border-radius:50%}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:9}
+.track{stroke:rgba(255,255,255,.18)}.val{stroke:url(#rg);stroke-linecap:round;stroke-dasharray:327;stroke-dashoffset:327;transition:stroke-dashoffset .4s}
+#pct{position:absolute;inset:0;display:grid;place-items:center;font:800 1.7rem 'Nunito',system-ui,sans-serif}
 .spin svg{animation:rot 1s linear infinite}.spin .val{stroke-dasharray:90 400;stroke-dashoffset:0!important;transition:none}@keyframes rot{to{transform:rotate(270deg)}}
-@media(prefers-reduced-motion:reduce){.spin svg,.pop{animation:none}}
-#status{text-align:center}[hidden]{display:none!important}
-</style></head><body>
-<h1>Slide Audio</h1><p>Your files stay on this device. Keep the app open while it works.</p>
+#status{text-align:center;font-weight:600;margin:4px 0}
+#ring,#list,#out,#saved{scroll-margin-top:16px}
+h2{font:800 1.3rem 'Nunito',system-ui,sans-serif;margin:28px 0 4px}
+@media(prefers-reduced-motion:reduce){.spin svg,.pop{animation:none}.btn{transition:none}}
+[hidden]{display:none!important}
+</style></head><body><div class="wrap">
+<header><img src="icon-192.png" alt=""><h1>Slide Audio</h1></header>
+<p class="sub">Turn your PowerPoint recordings into one audio file. Your files stay on this device. Keep the app open while it works.</p>
 <label class="btn pick">Choose .pptx files<input id="file" type="file" accept=".pptx" multiple hidden></label>
-<div id="ring" class="ring" hidden><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="52"/><circle id="val" class="val" cx="60" cy="60" r="52"/></svg><span id="pct"></span></div>
+<div id="ring" class="ring glass" hidden><svg viewBox="0 0 120 120"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9f6dc"/><stop offset="1" stop-color="#38bdf8"/></linearGradient></defs><circle class="track" cx="60" cy="60" r="52"/><circle id="val" class="val" cx="60" cy="60" r="52"/></svg><span id="pct"></span></div>
 <p id="status" role="status"></p><div id="list"></div>
-<button class="btn ghost" id="all" hidden>Deselect all</button>
+<button class="btn alt" id="all" hidden>Deselect all</button>
 <div id="actions" hidden>
 <label>Audio output<select id="mode"><option value="combine" selected>Combine: all recordings in one ordered file</option><option value="separate">Separate: every recording on its own</option></select></label>
 <button class="btn" id="audio">Make audio file</button></div>
-<div id="out"></div><div id="saved"></div>
+<div id="out"></div><div id="saved"></div></div>
 <script src="pptx.js"></script><script src="m4a.js"></script><script src="app.js"></script></body></html>

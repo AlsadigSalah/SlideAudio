@@ -13,10 +13,15 @@ async function openZip(blob){
   let active=0;const waiting=[];
   const slot=async()=>{while(active>=16)await new Promise(r=>waiting.push(r));active++};
   const release=()=>{active--;waiting.shift()?.()};
-  return async name=>{
+  const cache=[];
+  const read=async name=>{
     const f=files[name]; if(!f)return null;
+    const want=30+f.n+256+f.size,hit=cache.find(r=>f.at>=r.start&&f.at+want<=r.end);
     await slot();
     try{
+      if(hit){const o=f.at-hit.start,h=new DataView(hit.buf,o),s=o+30+h.getUint16(26,true)+h.getUint16(28,true);
+        if(s+f.size<=hit.buf.byteLength){const data=hit.buf.slice(s,s+f.size);
+          return f.method===0?data:await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()}}
       // one read covers header and data in most cases
       const buf=await blob.slice(f.at,f.at+30+f.n+256+f.size).arrayBuffer(),h=new DataView(buf);
       const start=30+h.getUint16(26,true)+h.getUint16(28,true);
@@ -25,6 +30,16 @@ async function openZip(blob){
       return await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer();
     }finally{release()}
   };
+  // Fetch neighbouring small entries with a few big reads instead of many tiny ones
+  read.warm=async names=>{
+    const es=names.map(n=>files[n]).filter(Boolean).sort((a,b)=>a.at-b.at),ranges=[];
+    for(const f of es){
+      const end=Math.min(blob.size,f.at+30+f.n+256+f.size),last=ranges[ranges.length-1];
+      if(last&&f.at-last.end<=262144)last.end=Math.max(last.end,end);else ranges.push({start:f.at,end});
+    }
+    await Promise.all(ranges.map(async r=>{r.buf=await blob.slice(r.start,r.end).arrayBuffer();cache.push(r)}));
+  };
+  return read;
 }
 const attr=(tag,name)=>(tag.match(new RegExp('(?:^|\\s)'+name+'="([^"]*)"'))||[])[1];
 const resolve=(base,target)=>new URL(target,'http://z/'+base).pathname.slice(1);
@@ -39,6 +54,8 @@ async function readClips(blob){
   };
   const main='ppt/presentation.xml',pr=await rels(main),clips=[];
   const ids=[...(await text(main)).matchAll(/<p:sldId\s[^>]*>/g)].map(m=>attr(m[0],'r:id'));
+  const relsOf=p=>p.replace(/([^/]+)$/,'_rels/$1.rels');
+  await read.warm(ids.flatMap(id=>pr[id]?[pr[id],relsOf(pr[id])]:[]));
   const perSlide=await Promise.all(ids.map(async(id,i)=>{
     const path=pr[id],[xml,sr]=await Promise.all([text(path),rels(path)]),seen=new Set(),found=[];
     for(const [t] of xml.matchAll(/<(?:a:audioFile|a:videoFile|p14:media)\s[^>]*>/g)){
