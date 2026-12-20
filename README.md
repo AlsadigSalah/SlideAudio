@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="image (1).png" alt="Slide Audio: turn your PowerPoint recordings into one audio file" width="720">
+<img src="og-image.jpg" alt="Slide Audio: turn your PowerPoint recordings into one audio file" width="720">
 
 # Slide Audio
 
@@ -29,7 +29,7 @@ It is built for students, teachers, and presenters who want to listen to a lectu
 - **Combine or separate.** One audio file per presentation, or every recording saved on its own.
 - **Several presentations at once.** Choose many `.pptx` files in one go.
 - **Pick what to include.** Untick any recording, such as background music, with Select all / Deselect all.
-- **Small output.** MP3, mono, 32 kbps. Speech takes roughly 0.25 MB per minute.
+- **Fast by default, compression when you want it.** With compression off (the default) recordings are joined as they are, without re-encoding, which takes only a few seconds. Switch **Compress audio** on to make small MP3 files and pick **Low** (best quality, about 0.5 MB per minute), **Moderate** (about 0.25 MB per minute) or **High** (smallest, about 0.12 MB per minute).
 - **Progress you can follow.** A percentage ring, a "secs left" estimate, and a Cancel button that stops immediately.
 - **Private by design.** Your files never leave your device. There is no upload and no account.
 - **Works offline.** After the first visit it runs without internet, and can be added to your home screen like an app.
@@ -43,7 +43,7 @@ It is built for students, teachers, and presenters who want to listen to a lectu
 1. Open **https://alsadigsalah.github.io/SlideAudio/**
 2. Tap **Choose .pptx files** and select one or more presentations.
 3. Review the recordings found. Untick any you don't want.
-4. Tap **Audio output** to choose *Combine* (default) or *Separate*.
+4. Tap **Audio output** to choose *Combine* (default) or *Separate*. Optionally switch on **Compress audio** and choose a level.
 5. Tap **Make audio file**, keep the app open, and wait for the ring to finish.
 6. Play the result and tap **Save**, or find it later in the menu panel (top corner).
 
@@ -61,15 +61,16 @@ A `.pptx` file is a ZIP archive. Slide Audio:
 1. Reads the ZIP directly in the browser (no libraries) and batches the small reads so large files open quickly.
 2. Reads `ppt/presentation.xml` and its relationships to get the true slide order.
 3. Finds each slide's audio relationships and loads the matching files from `ppt/media/`.
-4. Decodes each clip (WAV is read directly, AAC `.m4a` uses the browser's decoder), converts it to mono 16 kHz, and encodes it to MP3 in a pool of Web Workers.
-5. Joins the MP3 pieces in slide order, or keeps them separate.
+4. **Without compression:** if all recordings share a format (WAV or M4A), they are joined as they are. Mixed formats are decoded and joined as WAV.
+5. **With compression:** each clip is decoded (WAV is read directly, AAC `.m4a` uses the browser's decoder), converted to mono, and encoded to MP3 in a pool of Web Workers, then joined in slide order.
 
 Everything runs locally in your browser.
 
 ## Good to know
 
 - **Keep the app open while it works.** Phones pause web pages that are in the background, so processing waits until you come back. The screen is kept awake while it runs, and you get a notification when it finishes if you allow them.
-- **Quality is tuned for speech.** The small MP3 setting is not meant for music.
+- **Quality is tuned for speech.** The compression levels are not meant for music.
+- **Uncompressed output can be large.** WAV is about 10 MB per minute. Long presentations may be too big for older phones, so switch compression on for those.
 - **Slides with several recordings** are included in order. Slides without audio are skipped.
 - **Very long presentations** use more memory, which can be a problem on older phones.
 - **Browsers:** developed and tested on Chrome for Android. Other modern browsers (Chrome, Edge, Firefox, Safari on iPhone) should work but have had less testing.
@@ -111,7 +112,6 @@ To publish your own copy, push the files to a GitHub repository and turn on **Se
 
 ## Roadmap
 
-- Optional higher quality MP3 setting
 - Option to combine several presentations into one file
 - A native Android app for true background processing
 

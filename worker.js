@@ -42,7 +42,7 @@ async function decodeAac(m){
 onmessage=async({data:m})=>{
   try{
     if(m.type==='mp3'){
-      const enc=new lamejs.Mp3Encoder(1,m.rate,32),parts=[];
+      const enc=new lamejs.Mp3Encoder(1,m.rate,m.kbps||32),parts=[];
       for(let i=0;i<m.pcm.length;i+=115200)parts.push(enc.encodeBuffer(m.pcm.subarray(i,i+115200)));
       parts.push(enc.flush());postMessage({id:m.id,parts});
     }else if(m.type==='wav'){const pcm=wavPcm(m);postMessage({id:m.id,pcm},[pcm.buffer])}

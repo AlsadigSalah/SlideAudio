@@ -1,8 +1,10 @@
-const $=id=>document.getElementById(id),RATE=16000,C=2*Math.PI*52;
+const $=id=>document.getElementById(id),C=2*Math.PI*52;
+let RATE=16000,compress=false,level='moderate';
+const LEVELS={low:{rate:22050,kbps:64,hint:'About 0.5 MB per minute'},moderate:{rate:16000,kbps:32,hint:'About 0.25 MB per minute'},high:{rate:16000,kbps:16,hint:'About 0.12 MB per minute'}};
 let decks=[],urls=[],lock,working=false,prefetch=Promise.resolve(),workerDec=true,POOL,prefBytes=0,tm;
 const say=t=>$('status').textContent=t;
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
-const busy=b=>{working=b;['file','audio','modeBtn','all'].forEach(i=>$(i).disabled=b)};
+const busy=b=>{working=b;['file','audio','modeBtn','all','compress'].forEach(i=>$(i).disabled=b);document.querySelectorAll('.segb').forEach(x=>x.disabled=b)};
 const clear=()=>lib.clearMini();
 function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills it
   $('ring').hidden=p===undefined;$('ring').classList.toggle('spin',p===null);
@@ -97,6 +99,15 @@ document.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.opt').forEach(o=>o.setAttribute('aria-checked',o===b));
   setTimeout(()=>$('modeDlg').close(),160);
 });
+function syncCompress(){
+  $('levels').hidden=$('lhint').hidden=!compress;
+  $('chint').textContent=compress?'On: smaller files, takes longer':'Off: fastest, original quality, larger files';
+  $('lhint').textContent=LEVELS[level].hint;
+  document.querySelectorAll('.segb').forEach(b=>b.setAttribute('aria-checked',b.dataset.l===level));
+}
+$('compress').onchange=()=>{compress=$('compress').checked;syncCompress()};
+document.querySelectorAll('.segb').forEach(b=>b.onclick=()=>{level=b.dataset.l;syncCompress()});
+syncCompress();
 // Cancel: takes effect at once
 let R=null;
 $('cancel').onclick=()=>$('cdlg').showModal();
@@ -113,36 +124,49 @@ $('audio').onclick=async()=>{
   try{
     await guard(prefetch.then(()=>prepare(jobs.map(j=>j.c))));
     const groups=new Map();
-    jobs.forEach((j,n)=>{const k=mode==='combine'?j.d:j.c;
-      if(!groups.has(k))groups.set(k,{jobs:[],name:mode==='combine'?j.d.base:`${j.d.base}-slide${j.c.slide}-${n+1}`});
+    const per={},seen={};jobs.forEach(j=>{const key=j.d.base+'|'+j.c.slide;per[key]=(per[key]||0)+1});
+    jobs.forEach(j=>{const k=mode==='combine'?j.d:j.c,key=j.d.base+'|'+j.c.slide;seen[key]=(seen[key]||0)+1;
+      if(!groups.has(k))groups.set(k,{jobs:[],name:mode==='combine'?j.d.base:`${j.d.base}-slide${String(j.c.slide).padStart(2,'0')}`+(per[key]>1?'-'+seen[key]:'')});
       j.g=groups.get(k);j.g.jobs.push(j)});
     const weight=j=>j.c.data?j.c.data.byteLength:1,total=jobs.reduce((s,j)=>s+weight(j),0),skipped=[];
     let next=0,doneW=0;const start=performance.now();
     ring(0);say('Estimating time left…');
     tm=setInterval(()=>{if(run.eta!==null&&!away)say(left(run.eta-(performance.now()-run.etaAt)/1000))},1000);
-    const loop=async()=>{while(next<jobs.length&&!run.cancel){
-      const j=jobs[next++];let pcm;
-      for(let k=0;k<3&&!pcm;k++){
-        if(document.hidden){away=true;say('Paused. Return to the app to continue.');await visible();away=false}
-        try{pcm=await decodePcm(j.c)}catch{await new Promise(r=>setTimeout(r,300))}
-      }
-      if(run.cancel)break;
-      if(pcm)j.dur=pcm.length/RATE;
-      try{if(!pcm)throw 0;j.out=(await pool().call({type:'mp3',pcm:toInt16(pcm),rate:RATE})).parts}catch{skipped.push(`${j.d.base} slide ${j.c.slide}`)}
-      doneW+=weight(j);ring(doneW/total);
-      if(run.cancel)break;
-      const now=performance.now(),rest=((now-start)/1000)*(total-doneW)/doneW;
+    const advance=w=>{
+      doneW+=w;ring(Math.min(1,doneW/total));if(run.cancel)return;
+      const now=performance.now(),rest=((now-start)/1000)*Math.max(0,total-doneW)/Math.max(doneW,1);
       run.eta=run.eta===null?rest:run.eta*.6+rest*.4;run.etaAt=now;if(!away)say(left(run.eta));
-    }};
-    await guard(Promise.all(Array.from({length:pool().n+1},loop)));
+    };
+    const outputs=[],notes=[];
+    if(compress){
+      const L=LEVELS[level];RATE=L.rate;
+      const loop=async()=>{while(next<jobs.length&&!run.cancel){
+        const j=jobs[next++];let pcm;
+        for(let k=0;k<3&&!pcm;k++){
+          if(document.hidden){away=true;say('Paused. Return to the app to continue.');await visible();away=false}
+          try{pcm=await decodePcm(j.c)}catch{await new Promise(r=>setTimeout(r,300))}
+        }
+        if(run.cancel)break;
+        if(pcm)j.dur=pcm.length/RATE;
+        try{if(!pcm)throw 0;j.out=(await pool().call({type:'mp3',pcm:toInt16(pcm),rate:RATE,kbps:L.kbps})).parts}catch{skipped.push(`${j.d.base} slide ${j.c.slide}`)}
+        advance(weight(j));
+      }};
+      await guard(Promise.all(Array.from({length:pool().n+1},loop)));
+      for(const g of groups.values()){
+        const ok=g.jobs.filter(j=>j.out);if(!ok.length)continue;
+        outputs.push({name:g.name+'.mp3',blob:new Blob(ok.flatMap(j=>j.out),{type:'audio/mpeg'}),dur:ok.reduce((s,j)=>s+(j.dur||0),0)});
+      }
+    }else{
+      const r=await guard(plainFlow(groups,advance,run,visible,skipped));
+      outputs.push(...r.outs);notes.push(...r.notes);
+    }
     if(run.cancel)throw Error('CANCELLED');
-    for(const g of groups.values()){
-      const ok=g.jobs.filter(j=>j.out);if(!ok.length)continue;
-      const blob=new Blob(ok.flatMap(j=>j.out),{type:'audio/mpeg'}),name=g.name+'.mp3';
-      const dur=ok.reduce((s,j)=>s+(j.dur||0),0),id=await lib.save({name,blob,date:Date.now(),dur});lib.mini({id,name,blob,dur},$('out'));
+    for(const o of outputs){
+      const id=await lib.save({name:o.name,blob:o.blob,date:Date.now(),dur:o.dur});
+      lib.mini({id,name:o.name,blob:o.blob,dur:o.dur},$('out'));
     }
     const made=$('out').children.length;
-    say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(skipped.length?' Skipped: '+skipped.join(', '):''));
+    say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(notes.length?' '+notes.join(' '):'')+(skipped.length?' Skipped: '+skipped.join(', '):''));
     if(made)focusOn($('out'),'start');
     if(made&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
   }catch(err){say(err.message==='CANCELLED'?'Cancelled. Nothing was saved.':'Stopped: '+err.message)}

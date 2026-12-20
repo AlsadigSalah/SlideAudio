@@ -97,6 +97,17 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 .mini .seek{margin:12px 0 6px}.mini .times{font-size:.88rem}
 .mrow{display:flex;gap:10px;align-items:center;margin-top:6px}.mrow .btn{flex:1;margin:0;padding:11px 16px;font-size:.95rem}.mrow .chip{flex:none;padding:10px 14px}
 @media(prefers-reduced-motion:reduce){#drawer,#scrim,.icon{transition:none}}
+.copt{padding:14px 18px;margin:12px 0}.optrow{display:flex;align-items:center;justify-content:space-between;gap:14px}.optrow b{display:block;font-weight:800}.optrow small{display:block;opacity:.78;line-height:1.3}
+input.toggle{-webkit-appearance:none;appearance:none;flex:none;width:54px;height:32px;margin:0;border-radius:99px;background:rgba(255,255,255,.22);border:1px solid rgba(255,255,255,.3);position:relative;cursor:pointer;transition:background .25s}
+input.toggle::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.35);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+input.toggle:checked{background:linear-gradient(135deg,#b9f6dc,#34d399 55%,#14b8a6)}input.toggle:checked::after{transform:translateX(22px)}
+input.toggle:disabled{opacity:.5}input.toggle:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px}
+.segb{border-radius:18px;padding:10px 6px;border:1.5px solid rgba(255,255,255,.22);background:rgba(255,255,255,.08);color:inherit;font:inherit;cursor:pointer;text-align:center;transition:transform .12s,background .2s,border-color .2s}
+.segb:active{transform:scale(.96)}.segb b{display:block;font-weight:800}.segb small{opacity:.78;font-size:.78rem}.segb:disabled{opacity:.5}
+.segb[aria-checked=true]{border-color:#5eead4;background:rgba(94,234,212,.18);box-shadow:0 0 0 3px rgba(94,234,212,.16)}
+.lhint{margin:10px 0 0;text-align:center;opacity:.85;font-weight:600}
+@media(prefers-reduced-motion:reduce){input.toggle,input.toggle::after,.segb{transition:none}}
 </style></head><body><div class="wrap">
 <header><img src="icon-192.png" alt=""><h1>Slide Audio</h1><button class="icon" id="menu" aria-label="Finished files" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span id="badge" hidden></span></button></header>
 <main id="home">
@@ -108,6 +119,12 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 <button class="btn alt" id="all" hidden>Deselect all</button>
 <div id="actions" hidden>
 <button class="field" id="modeBtn" aria-haspopup="dialog"><span><small>Audio output</small><b id="modeLbl">Combine</b></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></button>
+<div class="card copt"><div class="optrow"><div><b>Compress audio</b><small id="chint"></small></div><input type="checkbox" class="toggle" id="compress" role="switch" aria-label="Compress audio"></div>
+<div class="seg" id="levels" role="radiogroup" aria-label="Compression level" hidden>
+<button class="segb" role="radio" aria-checked="false" data-l="low"><b>Low</b><small>Best quality</small></button>
+<button class="segb" role="radio" aria-checked="true" data-l="moderate"><b>Moderate</b><small>Balanced</small></button>
+<button class="segb" role="radio" aria-checked="false" data-l="high"><b>High</b><small>Smallest</small></button></div>
+<p class="lhint" id="lhint" hidden></p></div>
 <button class="btn" id="audio">Make audio file</button></div>
 <div id="out"></div></main>
 <section id="player" hidden>
@@ -131,4 +148,4 @@ dialog h3{margin:0 0 4px;font:800 1.35rem 'Nunito',system-ui,sans-serif}dialog>p
 <button class="opt" role="radio" aria-checked="true" data-v="combine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M3 12h18M7 8v8M12 5v14M17 8v8"/></svg><div><b>Combine</b><span>All recordings in one file, in slide order</span></div><i></i></button>
 <button class="opt" role="radio" aria-checked="false" data-v="separate"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M5 6v12M12 4v16M19 6v12"/></svg><div><b>Separate</b><span>Every recording saved on its own</span></div><i></i></button></div></dialog>
 <dialog id="cdlg"><h3>Cancel processing?</h3><p>Your progress will be lost and nothing will be saved.</p><div class="row"><button class="btn alt" id="keep">Keep going</button><button class="btn danger" id="stop">Cancel it</button></div></dialog>
-<script src="pptx.js"></script><script src="m4a.js"></script><script src="library.js"></script><script src="app.js"></script></body></html>
+<script src="pptx.js"></script><script src="m4a.js"></script><script src="plain.js"></script><script src="library.js"></script><script src="app.js"></script></body></html>
