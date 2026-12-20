@@ -61,7 +61,7 @@ A `.pptx` file is a ZIP archive. Slide Audio:
 1. Reads the ZIP directly in the browser (no libraries) and batches the small reads so large files open quickly.
 2. Reads `ppt/presentation.xml` and its relationships to get the true slide order.
 3. Finds each slide's audio relationships and loads the matching files from `ppt/media/`.
-4. **Without compression:** if all recordings share a format (WAV or M4A), they are joined as they are. Mixed formats are decoded and joined as WAV.
+4. **Without compression:** if all recordings share a format (WAV or M4A), they are joined as they are. Mixed formats are converted to AAC and joined as one M4A (about 1 MB per minute) using your device's own encoder. Recordings that already match are copied, not re-encoded. If a device cannot encode AAC, it falls back to WAV.
 5. **With compression:** each clip is decoded (WAV is read directly, AAC `.m4a` uses the browser's decoder), converted to mono, and encoded to MP3 in a pool of Web Workers, then joined in slide order.
 
 Everything runs locally in your browser.
@@ -70,7 +70,7 @@ Everything runs locally in your browser.
 
 - **Keep the app open while it works.** Phones pause web pages that are in the background, so processing waits until you come back. The screen is kept awake while it runs, and you get a notification when it finishes if you allow them.
 - **Quality is tuned for speech.** The compression levels are not meant for music.
-- **Uncompressed output can be large.** WAV is about 10 MB per minute. Long presentations may be too big for older phones, so switch compression on for those.
+- **WAV output can be large.** If every recording is WAV, they are joined as WAV (about 10 MB per minute). Long presentations may be too big for older phones, so switch compression on for those.
 - **Slides with several recordings** are included in order. Slides without audio are skipped.
 - **Very long presentations** use more memory, which can be a problem on older phones.
 - **Browsers:** developed and tested on Chrome for Android. Other modern browsers (Chrome, Edge, Firefox, Safari on iPhone) should work but have had less testing.
