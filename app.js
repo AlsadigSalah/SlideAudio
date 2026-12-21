@@ -133,7 +133,7 @@ $('audio').onclick=async()=>{
     ring(0);say('Estimating time left…');
     tm=setInterval(()=>{if(run.eta!==null&&!away)say(left(run.eta-(performance.now()-run.etaAt)/1000))},1000);
     const advance=w=>{
-      doneW+=w;ring(Math.min(1,doneW/total));if(run.cancel)return;
+      doneW+=w;ring(Math.min(1,doneW/total)*0.9); // the last 10% is for showing the finished filesif(run.cancel)return;
       const now=performance.now(),rest=((now-start)/1000)*Math.max(0,total-doneW)/Math.max(doneW,1);
       run.eta=run.eta===null?rest:run.eta*.6+rest*.4;run.etaAt=now;if(!away)say(left(run.eta));
     };
@@ -161,10 +161,13 @@ $('audio').onclick=async()=>{
       outputs.push(...r.outs);notes.push(...r.notes);
     }
     if(run.cancel)throw Error('CANCELLED');
-    for(const o of outputs){
-      const id=await lib.save({name:o.name,blob:o.blob,date:Date.now(),dur:o.dur});
-      lib.mini({id,name:o.name,blob:o.blob,dur:o.dur},$('out'));
-    }
+    // Show every result at once; the circle reaches 100% when the last one is on screen.
+    // Saving to the finished-files list continues quietly in the background.
+    outputs.forEach((o,k)=>{
+      const card=lib.mini({id:null,name:o.name,blob:o.blob,dur:o.dur},$('out'));
+      ring(0.9+0.1*(k+1)/outputs.length);
+      lib.save({name:o.name,blob:o.blob,date:Date.now(),dur:o.dur}).then(id=>card.setId(id)).catch(()=>{});
+    });
     const made=$('out').children.length;
     say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(notes.length?' '+notes.join(' '):'')+(skipped.length?' Skipped: '+skipped.join(', '):''));
     if(made)focusOn($('out'),'start');

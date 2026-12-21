@@ -29,7 +29,30 @@ func resolveInputs(args []string) ([]string, []string, error) {
 			files = append(files, p)
 		}
 	}
+	// Wildcards such as *.pptx are expanded here because cmd and PowerShell do not do it.
+	var expanded []string
 	for _, arg := range args {
+		if strings.ContainsAny(arg, "*?[") {
+			if _, err := os.Stat(arg); err != nil {
+				if matches, e := filepath.Glob(arg); e == nil && len(matches) > 0 {
+					sort.Slice(matches, func(i, j int) bool { return naturalLess(matches[i], matches[j]) })
+					found := 0
+					for _, m := range matches {
+						if info, e := os.Stat(m); e == nil && (info.IsDir() || isPowerPoint(m)) {
+							expanded = append(expanded, m)
+							found++
+						}
+					}
+					if found == 0 {
+						warnings = append(warnings, fmt.Sprintf("no PowerPoint files match %s", arg))
+					}
+					continue
+				}
+			}
+		}
+		expanded = append(expanded, arg)
+	}
+	for _, arg := range expanded {
 		info, err := os.Stat(arg)
 		if err != nil {
 			return nil, warnings, fmt.Errorf("cannot read %q: %v", arg, err)

@@ -102,9 +102,11 @@ const lib=(()=>{
     const chip=el('button',{className:'chip',ariaLabel:'Playback speed',textContent:speed+'×',onclick:()=>{
       const n=SPEEDS[(SPEEDS.indexOf(a.playbackRate)+1)%SPEEDS.length]||1;a.playbackRate=n;chip.textContent=n+'×'}});
     const row=el('div',{className:'mrow'},chip,el('a',{className:'btn',href:u,download:rec.name,textContent:'Save'}));
-    if(rec.id!=null)row.append(el('button',{className:'btn alt',textContent:'Open',onclick:()=>openFile(rec.id)}));
     const card=el('div',{className:'card pop mini'},el('div',{className:'mtop'},play,el('div',{className:'mmeta'},el('b',{textContent:rec.name}),el('span',{textContent:mb(rec.blob.size)}))),
       seek,el('div',{className:'times'},cur_,dur_),row);
+    let opened=false;
+    card.setId=id=>{if(id==null||opened)return;opened=true;row.append(el('button',{className:'btn alt',textContent:'Open',onclick:()=>openFile(id)}))};
+    card.setId(rec.id);
     target.append(card);return card;
   }
   function clearMini(){miniUrls.splice(0).forEach(x=>URL.revokeObjectURL(x));players.forEach(p=>{if(p!==au){p.pause();players.delete(p)}});g('out').innerHTML=''}

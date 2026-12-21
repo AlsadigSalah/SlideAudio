@@ -9,7 +9,8 @@ Free, private and works offline, right in your phone or computer browser.
 
 [![Live app](https://img.shields.io/badge/open-live%20app-14b8a6?style=for-the-badge)](https://alsadigsalah.github.io/SlideAudio/)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green?style=for-the-badge)
-![No build, no server](https://img.shields.io/badge/no%20build-no%20server-0ea5e9?style=for-the-badge)
+![No build, no server](https://img.shields.io/badge/web%20app-no%20build%2C%20no%20server-0ea5e9?style=for-the-badge)
+[![Command-line tool](https://img.shields.io/badge/command--line%20tool-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Termux-f59e0b?style=for-the-badge)](cmd/slideaudio/README.md)
 
 </div>
 
@@ -22,6 +23,16 @@ When you record narration in PowerPoint, every slide keeps its own audio clip hi
 **Slide Audio does it in a few taps.** Pick a presentation, and the app finds every slide's recording, puts them in the exact order of the slides, and gives you one audio file (or the recordings separately).
 
 It is built for students, teachers, and presenters who want to listen to a lecture on the go, share only the audio, or reuse a narration.
+
+## Two ways to use it
+
+| | Web app | Command-line tool |
+|---|---|---|
+| **Best for** | A quick job on your phone or computer, nothing to install | Many files, whole folders, and the fastest processing |
+| **Where it runs** | Your browser, offline after the first visit | Windows, macOS, Linux, and Android (Termux) |
+| **Open it** | [alsadigsalah.github.io/SlideAudio](https://alsadigsalah.github.io/SlideAudio/) | [`slideaudio`: install and usage guide](cmd/slideaudio/README.md) |
+
+Both do the same job and name their files in the same way. The rest of this page describes the web app.
 
 ## Features
 
@@ -92,9 +103,13 @@ Your presentations are processed only in your browser. Nothing is uploaded and n
 | `worker.js` | Background thread for decoding and MP3 encoding |
 | `sw.js` | Service worker for offline use |
 | `manifest.json` | Installable app settings |
+| `plain.js` | Output without compression (joining WAV and M4A, converting mixed formats) |
 | `og-image.jpg` | Preview image for shared links |
+| `cmd/slideaudio/` | The [command-line tool](cmd/slideaudio/README.md) (Go) |
+| `go.mod` | Go module file for the command-line tool |
+| `.github/workflows/` | Automatic tests and release builds for the command-line tool |
 
-It is plain HTML, CSS, and JavaScript with **no build step and no dependencies to install**.
+The web app is plain HTML, CSS, and JavaScript with **no build step and no dependencies to install**. The command-line tool uses only Go's standard library and needs ffmpeg installed.
 
 ## Run it yourself
 
@@ -110,10 +125,19 @@ Then open `http://localhost:8000`. Service workers need `localhost` or HTTPS.
 
 To publish your own copy, push the files to a GitHub repository and turn on **Settings, Pages, Deploy from a branch**.
 
+### Command-line tool
+
+```bash
+go build -o slideaudio ./cmd/slideaudio
+./slideaudio lecture.pptx
+```
+
+See the [command-line guide](cmd/slideaudio/README.md) for installation on Windows, macOS, Linux and Termux for Android, every option, and troubleshooting. Ready-made programs for each system are attached to the [Releases](https://github.com/alsadigsalah/SlideAudio/releases) page whenever a version tag such as `v1.0.0` is pushed.
+
 ## Roadmap
 
 - Option to combine several presentations into one file
-- A native Android app for true background processing
+- A native Android app for true background processing (for now, Android users can run the command-line tool in Termux)
 
 ## Contributing
 

@@ -2,18 +2,19 @@ package main
 
 import (
 	"archive/zip"
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 )
 
@@ -85,21 +86,39 @@ func joinArgs(out, bitrate, title string) []string {
 		"-c:a", "libmp3lame", "-b:a", bitrate, "-metadata", "title=" + title, "-f", "mp3", out}
 }
 
-func extractTo(f *zip.File, dest string) error {
+// extractTo copies one file out of the presentation. A checksum mismatch is not
+// treated as fatal: the data has been fully read, PowerPoint accepts such files,
+// and ffmpeg will report it if the audio really is damaged. The first result
+// says whether there was a mismatch.
+func extractTo(f *zip.File, dest string) (bool, error) {
 	rc, err := f.Open()
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer rc.Close()
 	out, err := os.Create(dest)
 	if err != nil {
-		return err
+		return false, err
 	}
-	if _, err := io.Copy(out, rc); err != nil {
+	_, err = io.Copy(out, rc)
+	bad := errors.Is(err, zip.ErrChecksum)
+	if err != nil && !bad {
 		out.Close()
-		return err
+		return false, err
 	}
-	return out.Close()
+	return bad, out.Close()
+}
+
+func (r *runner) extract(c clip, dest string) error {
+	bad, err := extractTo(c.file, dest)
+	if err != nil {
+		return fmt.Errorf("cannot extract %s: %v", c.file.Name, err)
+	}
+	if bad {
+		r.prog.logf("  %s %s", yellow("warning:"), yellow(fmt.Sprintf("%s: %s has a checksum mismatch in the zip (PowerPoint accepts this); using it anyway",
+			filepath.Base(c.deck), c.file.Name)))
+	}
+	return nil
 }
 
 // seqReader streams several files one after another without keeping them all open.
@@ -229,8 +248,8 @@ func selectSlides(all []slide, want []int) (selected []slide, notes []string) {
 // ---------- one presentation ----------
 
 func (r *runner) encodeClip(ctx context.Context, c clip, raw, out string, direct bool, title string) error {
-	if err := extractTo(c.file, raw); err != nil {
-		return fmt.Errorf("cannot extract %s: %v", c.file.Name, err)
+	if err := r.extract(c, raw); err != nil {
+		return err
 	}
 	if direct {
 		return r.ffmpegRun(ctx, nil, mp3Args(raw, out, r.opts.bitrate, title)...)
@@ -245,7 +264,7 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 
 	selected, notes := selectSlides(d.slides, r.opts.slides)
 	for _, n := range notes {
-		r.prog.logf("  %s: %s", filepath.Base(d.path), n)
+		r.prog.logf("  %s %s", yellow("warning:"), yellow(fmt.Sprintf("%s: %s", filepath.Base(d.path), n)))
 	}
 	var clips []clip
 	for _, s := range selected {
@@ -256,6 +275,8 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 		return res
 	}
 	res.clips = len(clips)
+	m := r.newMeter(clips)
+	defer m.finish()
 
 	dir, base := r.location(d.path)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -270,7 +291,7 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 	defer os.RemoveAll(tmp)
 
 	if r.opts.noCompress {
-		outs, note, err := r.processRaw(ctx, d, selected, clips, dir, base, tmp)
+		outs, note, err := r.processRaw(ctx, d, selected, clips, dir, base, tmp, m)
 		if err != nil {
 			res.err = err
 			return res
@@ -317,7 +338,7 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 				return
 			}
 			parts[i] = out
-			r.prog.advance()
+			m.add(clipWeight(c))
 		}(i, c)
 	}
 	wg.Wait()
@@ -357,7 +378,13 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 			}
 			reader := &seqReader{paths: parts}
 			built = filepath.Join(tmp, "joined.mp3")
-			err := r.ffmpegRun(ctx, reader, joinArgs(built, r.opts.bitrate, base)...)
+			rate, _ := strconv.Atoi(sampleRate)
+			totalSecs := float64(statBytes(parts)) / float64(rate*2) // mono, 16-bit samples
+			joinUnits, last := m.budget-m.clipSum, 0.0
+			err := r.ffmpegTracked(ctx, reader, totalSecs, func(f float64) {
+				m.add((f - last) * joinUnits)
+				last = f
+			}, joinArgs(built, r.opts.bitrate, base)...)
 			reader.Close()
 			<-r.sem
 			if err != nil {
@@ -379,31 +406,42 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 	return res
 }
 
-// ---------- progress and reporting ----------
+// ---------- progress ----------
+//
+// Every stage of the work (decoding, joining, writing) is counted, so the bar
+// reaches 100% exactly when the last file has been written.
 
 type progress struct {
 	mu      sync.Mutex
 	tty     bool
 	shown   bool
-	total   int64
-	done    atomic.Int64
+	total   float64
+	done    float64
 	start   time.Time
 	stopCh  chan struct{}
 	stopped chan struct{}
 }
 
-func newProgress(total int) *progress {
-	fi, err := os.Stderr.Stat()
+func newProgress() *progress {
 	return &progress{
-		tty:     err == nil && fi.Mode()&os.ModeCharDevice != 0,
-		total:   int64(total),
+		tty:     isTerminal(os.Stderr),
 		start:   time.Now(),
 		stopCh:  make(chan struct{}),
 		stopped: make(chan struct{}),
 	}
 }
 
-func (p *progress) advance() { p.done.Add(1) }
+func (p *progress) setTotal(t float64) {
+	p.mu.Lock()
+	p.total = t
+	p.mu.Unlock()
+}
+
+func (p *progress) add(u float64) {
+	p.mu.Lock()
+	p.done += u
+	p.mu.Unlock()
+}
 
 func (p *progress) run() {
 	defer close(p.stopped)
@@ -411,7 +449,7 @@ func (p *progress) run() {
 		<-p.stopCh
 		return
 	}
-	t := time.NewTicker(150 * time.Millisecond)
+	t := time.NewTicker(120 * time.Millisecond)
 	defer t.Stop()
 	for {
 		select {
@@ -426,6 +464,7 @@ func (p *progress) run() {
 	}
 }
 
+// erase clears the progress line. The caller holds the lock.
 func (p *progress) erase() {
 	if p.shown {
 		fmt.Fprint(os.Stderr, "\r\033[K")
@@ -434,21 +473,28 @@ func (p *progress) erase() {
 }
 
 func (p *progress) draw() {
-	done := p.done.Load()
-	if p.total == 0 {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.total <= 0 {
 		return
 	}
-	line := fmt.Sprintf("  working: %d/%d recordings (%d%%)", done, p.total, int(done*100/p.total))
-	if done > 0 && done < p.total {
-		secs := time.Since(p.start).Seconds() / float64(done) * float64(p.total-done)
-		line += fmt.Sprintf(", about %d secs left", int(secs+0.5))
+	frac := p.done / p.total
+	if frac > 1 {
+		frac = 1
 	}
-	p.mu.Lock()
+	const width = 20
+	filled := int(frac * width)
+	bar := strings.Repeat("█", filled) + strings.Repeat("░", width-filled)
+	line := fmt.Sprintf("  %s %s %s", cyan("working"), cyan(bar), bold(fmt.Sprintf("%d%%", int(frac*100))))
+	if frac > 0.01 && frac < 1 {
+		left := time.Since(p.start).Seconds() / frac * (1 - frac)
+		line += " " + yellow("about "+formatETA(left)+" left")
+	}
 	fmt.Fprint(os.Stderr, "\r\033[K"+line)
 	p.shown = true
-	p.mu.Unlock()
 }
 
+// logf prints a line above the progress bar.
 func (p *progress) logf(format string, a ...any) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -461,6 +507,104 @@ func (p *progress) stop() {
 	<-p.stopped
 }
 
+// meter tracks the share of the total work that belongs to one presentation.
+type meter struct {
+	p       *progress
+	mu      sync.Mutex
+	budget  float64
+	clipSum float64
+	used    float64
+}
+
+func clipWeight(c clip) float64 {
+	w := float64(c.file.UncompressedSize64)
+	if w < 1 {
+		w = 1
+	}
+	return w
+}
+
+// budget estimates the work for a presentation: getting every recording ready,
+// plus the joining step. Joining one stream costs about as much as encoding.
+func (r *runner) budget(clips []clip) (total, clipSum float64) {
+	for _, c := range clips {
+		clipSum += clipWeight(c)
+	}
+	switch {
+	case r.opts.noCompress && r.mode == "separate":
+		total = clipSum
+	case r.opts.noCompress:
+		total = clipSum * 1.3
+	case r.mode == "separate" || len(clips) == 1:
+		total = clipSum
+	default:
+		total = clipSum * 2.6
+	}
+	return total, clipSum
+}
+
+func (r *runner) newMeter(clips []clip) *meter {
+	total, sum := r.budget(clips)
+	return &meter{p: r.prog, budget: total, clipSum: sum}
+}
+
+func (m *meter) add(u float64) {
+	m.mu.Lock()
+	if m.used+u > m.budget {
+		u = m.budget - m.used
+	}
+	if u < 0 {
+		u = 0
+	}
+	m.used += u
+	m.mu.Unlock()
+	m.p.add(u)
+}
+
+// finish credits whatever is left, so the bar always completes with the file.
+func (m *meter) finish() {
+	m.mu.Lock()
+	rest := m.budget - m.used
+	m.mu.Unlock()
+	m.add(rest)
+}
+
+// ffmpegTracked is ffmpegRun that also reports how far ffmpeg has got through
+// totalSecs of audio, as a number from 0 to 1.
+func (r *runner) ffmpegTracked(ctx context.Context, stdin io.Reader, totalSecs float64, onFrac func(float64), args ...string) error {
+	full := append([]string{"-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-nostats", "-progress", "pipe:1"}, args...)
+	cmd := exec.CommandContext(ctx, r.ffmpeg, full...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	cmd.Stdin = stdin
+	out, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := cmd.Start(); err != nil {
+		return fmt.Errorf("ffmpeg: %v", err)
+	}
+	sc := bufio.NewScanner(out)
+	for sc.Scan() {
+		v, ok := strings.CutPrefix(sc.Text(), "out_time_us=")
+		if !ok || totalSecs <= 0 {
+			continue
+		}
+		if us, err := strconv.ParseInt(v, 10, 64); err == nil {
+			onFrac(math.Min(1, math.Max(0, float64(us)/1e6/totalSecs)))
+		}
+	}
+	if err := cmd.Wait(); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return fmt.Errorf("ffmpeg: %s", lastLine(stderr.String(), err))
+	}
+	return nil
+}
+
+// ---------- reporting ----------
+
 func humanSize(n int64) string {
 	switch {
 	case n >= 1<<20:
@@ -472,18 +616,18 @@ func humanSize(n int64) string {
 }
 
 func (r *runner) report(res result) {
-	name := filepath.Base(res.input)
+	name := bold(filepath.Base(res.input))
 	if res.err != nil {
-		r.prog.logf("x %s: %v", name, res.err)
+		r.prog.logf("%s %s  %s", red(cross), name, red(res.err.Error()))
 		return
 	}
 	target := filepath.Base(res.outputs[0])
 	if len(res.outputs) > 1 {
 		target = fmt.Sprintf("%d files (%s ... %s)", len(res.outputs), filepath.Base(res.outputs[0]), filepath.Base(res.outputs[len(res.outputs)-1]))
 	}
-	note := ""
+	r.prog.logf("%s %s %s %s  %s %s", green(tick), name, dim(arrow), cyan(target),
+		dim(fmt.Sprintf("[%d recordings, %s]", res.clips, humanSize(res.bytes))), yellow(formatDuration(res.elapsed)))
 	if res.note != "" {
-		note = "\n   " + res.note
+		r.prog.logf("    %s", italic(dim(res.note)))
 	}
-	r.prog.logf("ok %s -> %s  [%d recordings, %s, %.1fs]%s", name, target, res.clips, humanSize(res.bytes), res.elapsed.Seconds(), note)
 }

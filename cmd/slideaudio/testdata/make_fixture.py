@@ -5,6 +5,7 @@ Slide order inside the file is deliberately different from the XML file names.""
 import subprocess, sys, tempfile, zipfile, os
 
 out = sys.argv[1] if len(sys.argv) > 1 else "fixture.pptx"
+bad_crc = "--bad-crc" in sys.argv   # write a wrong checksum for one recording
 uniform = sys.argv[sys.argv.index("--uniform") + 1] if "--uniform" in sys.argv else None  # wav, m4a or mp3
 tmp = tempfile.mkdtemp()
 def ff(*a): subprocess.run(["ffmpeg", "-hide_banner", "-loglevel", "error", "-y", *a], check=True)
@@ -60,7 +61,15 @@ for part, clips in order:
         items.append((f"rId{2*k+10}", f"rId{2*k+11}"))
         name = f"ppt/media/{fn}"
         if name not in z.namelist():
-            z.write(os.path.join(tmp, fn), name)
+            if bad_crc and k == 0 and part == "slide5.xml":
+                real = zipfile.crc32
+                zipfile.crc32 = lambda data, value=0: 0x12345678
+                try:
+                    z.write(os.path.join(tmp, fn), name)
+                finally:
+                    zipfile.crc32 = real
+            else:
+                z.write(os.path.join(tmp, fn), name)
     z.writestr(f"ppt/slides/{part}", slide_xml(items))
     z.writestr(f"ppt/slides/_rels/{part}.rels", rels(rl))
 z.close()

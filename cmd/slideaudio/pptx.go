@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"encoding/xml"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
@@ -19,6 +20,7 @@ type clip struct {
 	index int // position on its slide, from 1
 	total int // recordings on that slide
 	file  *zip.File
+	deck  string // path of the presentation it belongs to
 }
 
 type slide struct {
@@ -61,7 +63,7 @@ func openDeck(p string) (*deck, error) {
 		if part, ok := rels[rid]; ok {
 			found := slideRecordings(files, part)
 			for k, f := range found {
-				s.clips = append(s.clips, clip{slide: s.number, index: k + 1, total: len(found), file: f})
+				s.clips = append(s.clips, clip{slide: s.number, index: k + 1, total: len(found), file: f, deck: p})
 			}
 		}
 		d.slides = append(d.slides, s)
@@ -91,7 +93,13 @@ func readPart(files map[string]*zip.File, name string) ([]byte, error) {
 		return nil, err
 	}
 	defer rc.Close()
-	return io.ReadAll(rc)
+	data, err := io.ReadAll(rc)
+	if errors.Is(err, zip.ErrChecksum) {
+		// Some programs write a wrong checksum for data that is fine, and
+		// PowerPoint does not check it. The XML parser will catch real damage.
+		err = nil
+	}
+	return data, err
 }
 
 func relsPartName(part string) string {

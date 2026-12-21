@@ -73,6 +73,8 @@ func parseArgs(args []string) (*options, error) {
 			o.separate = true
 		case a == "--no-compress" || a == "-no-compress":
 			o.noCompress = true
+		case a == "--no-color":
+			// handled before the banner is printed
 		case a == "-o":
 			v, err := takeValue(args, &i, a)
 			if err != nil {

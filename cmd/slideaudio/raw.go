@@ -142,8 +142,8 @@ func (r *runner) parallel(ctx context.Context, n int, fn func(ctx context.Contex
 
 func (r *runner) prepareRaw(ctx context.Context, c clip, tmp string, i int) (rawClip, error) {
 	raw := filepath.Join(tmp, fmt.Sprintf("raw-%05d%s", i, filepath.Ext(c.file.Name)))
-	if err := extractTo(c.file, raw); err != nil {
-		return rawClip{}, fmt.Errorf("cannot extract %s: %v", c.file.Name, err)
+	if err := r.extract(c, raw); err != nil {
+		return rawClip{}, err
 	}
 	info, err := r.probe(ctx, raw)
 	if err != nil {
@@ -188,7 +188,7 @@ func concatList(path string, files []string) error {
 	return os.WriteFile(path, []byte(b.String()), 0o644)
 }
 
-func (r *runner) processRaw(ctx context.Context, d *deck, selected []slide, clips []clip, dir, base, tmp string) ([]string, string, error) {
+func (r *runner) processRaw(ctx context.Context, d *deck, selected []slide, clips []clip, dir, base, tmp string, m *meter) ([]string, string, error) {
 	items := make([]rawClip, len(clips))
 	err := r.parallel(ctx, len(clips), func(cctx context.Context, i int) error {
 		it, err := r.prepareRaw(cctx, clips[i], tmp, i)
@@ -196,7 +196,7 @@ func (r *runner) processRaw(ctx context.Context, d *deck, selected []slide, clip
 			return fmt.Errorf("slide %d: %v", clips[i].slide, err)
 		}
 		items[i] = it
-		r.prog.advance()
+		m.add(clipWeight(clips[i]))
 		return nil
 	})
 	if err != nil {
@@ -293,6 +293,7 @@ func (r *runner) processRaw(ctx context.Context, d *deck, selected []slide, clip
 			return fmt.Errorf("slide %d: %v", clips[i].slide, err)
 		}
 		pcm[i] = out
+		m.add(0.2 * clipWeight(clips[i]))
 		return nil
 	})
 	if err != nil {
@@ -305,7 +306,12 @@ func (r *runner) processRaw(ctx context.Context, d *deck, selected []slide, clip
 	}
 	reader := &seqReader{paths: pcm}
 	built := filepath.Join(tmp, "joined.wav")
-	err = r.ffmpegRun(ctx, reader, "-f", "s16le", "-ar", rs, "-ac", cs, "-i", "pipe:0", "-c:a", "pcm_s16le", "-f", "wav", built)
+	totalSecs := float64(statBytes(pcm)) / float64(rate*2*ch)
+	joinUnits, last := m.budget-m.used, 0.0
+	err = r.ffmpegTracked(ctx, reader, totalSecs, func(f float64) {
+		m.add((f - last) * joinUnits)
+		last = f
+	}, "-f", "s16le", "-ar", rs, "-ac", cs, "-i", "pipe:0", "-c:a", "pcm_s16le", "-f", "wav", built)
 	reader.Close()
 	<-r.sem
 	if err != nil {

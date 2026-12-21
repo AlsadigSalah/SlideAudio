@@ -1,0 +1,7 @@
+# built command-line tool
+/slideaudio
+/slideaudio.exe
+cmd/slideaudio/slideaudio
+cmd/slideaudio/slideaudio.exe
+dist/
+.slideaudio-*/

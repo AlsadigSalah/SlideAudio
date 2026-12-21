@@ -68,6 +68,15 @@ has talk-slide01.wav; has talk-slide03-1.m4a; has talk-slide03-2.wav; has talk-s
 echo "--no-compress -c -3,5, mixed"
 fresh; "$BIN" --no-compress -c -3,5 "$W/talk.pptx" >/dev/null; has talk-slides-3_5.wav; len talk-slides-3_5.wav 5.53
 
+echo "a recording with a wrong zip checksum is still processed"
+fresh; python3 testdata/make_fixture.py "$W/talk.pptx" --bad-crc >/dev/null
+unzip -tq "$W/talk.pptx" >/dev/null 2>&1 && bad "fixture should have a checksum error" || ok "fixture has a checksum error"
+"$BIN" "$W/talk.pptx" 2>&1 | grep -q "checksum mismatch" && ok "warning shown" || bad "no warning shown"
+has talk.mp3; len talk.mp3 9.53
+
+echo "a wildcard is expanded by the tool itself"
+fresh; cp "$W/talk.pptx" "$W/two.pptx"; "$BIN" "$W/*.pptx" >/dev/null; has talk.mp3; has two.mp3
+
 echo "mistakes are reported"
 fresh; "$BIN" -c -s "$W/talk.pptx" >/dev/null 2>&1; [ $? -eq 2 ] && ok "-c with -s rejected" || bad "-c with -s accepted"
 "$BIN" "$W/missing.pptx" >/dev/null 2>&1; [ $? -eq 2 ] && ok "missing file rejected" || bad "missing file accepted"

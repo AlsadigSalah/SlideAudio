@@ -33,11 +33,13 @@ Flags:
   -s               Save every recording as its own file.
   -<n>,<m>,...     Only these slides, for example -3,5,7 or -2-6 or -1,4-6.
                    Saved as separate files, or combined if -c is also given.
+                   In PowerShell put quotes around it: "-3,5,7"
   -j <n>           Parallel ffmpeg processes (default: number of CPU cores).
   -b <kbps>        MP3 bitrate (default: 32k).
   --no-compress    Keep the original audio instead of making small MP3 files.
                    Recordings in the same format are joined without re-encoding
                    (WAV stays WAV, M4A stays M4A). Mixed formats are joined as WAV.
+  --no-color       Plain text output (also set by the NO_COLOR variable).
   -h               Show this help.
 
 With no mode flag the recordings of each presentation are combined.
@@ -48,11 +50,12 @@ Examples:
   slideaudio -s lecture.pptx
   slideaudio -3,5,7 lecture.pptx
   slideaudio -c -2-6 -o highlights lecture.pptx
+  slideaudio --no-compress lecture.pptx
   slideaudio ./lectures
   slideaudio a.pptx b.pptx ./more-lectures
 `
 
-func usage(w io.Writer) { fmt.Fprint(w, usageText) }
+func usage(w io.Writer) { fmt.Fprint(w, styleUsage(usageText)) }
 
 func findFFmpeg() (string, error) {
 	p, err := exec.LookPath("ffmpeg")
@@ -84,12 +87,34 @@ func findFFprobe(ffmpeg string) string {
 	return ""
 }
 
+func hasArg(name string) bool {
+	for _, a := range os.Args[1:] {
+		if a == name {
+			return true
+		}
+	}
+	return false
+}
+
+func fail(format string, a ...any) {
+	fmt.Fprintf(os.Stderr, "%s %s\n", red(cross), red(fmt.Sprintf(format, a...)))
+}
+
+func warn(format string, a ...any) {
+	fmt.Fprintf(os.Stderr, "%s %s\n", yellow("!"), yellow(fmt.Sprintf(format, a...)))
+}
+
 func main() { os.Exit(run()) }
 
 func run() int {
+	setupStyle(hasArg("--no-color"))
+	defer restoreConsole()
+	printBanner()
+
 	opts, err := parseArgs(os.Args[1:])
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\nRun 'slideaudio -h' for help.\n", err)
+		fail("%v", err)
+		fmt.Fprintln(os.Stderr, dim("Run 'slideaudio -h' for help."))
 		return 2
 	}
 	if opts.help {
@@ -105,20 +130,20 @@ func run() int {
 	}
 	ffmpeg, err := findFFmpeg()
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		fail("%v", err)
 		return 2
 	}
 	probePath := findFFprobe(ffmpeg)
 	if opts.noCompress && probePath == "" {
-		fmt.Fprintln(os.Stderr, "error: --no-compress needs ffprobe, which normally comes with ffmpeg")
+		fail("--no-compress needs ffprobe, which normally comes with ffmpeg")
 		return 2
 	}
 	files, warnings, err := resolveInputs(opts.inputs)
 	for _, w := range warnings {
-		fmt.Fprintln(os.Stderr, "warning:", w)
+		warn("%s", w)
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		fail("%v", err)
 		return 2
 	}
 
@@ -149,32 +174,40 @@ func run() int {
 		}
 	}()
 
-	total := 0
+	r := &runner{
+		opts:    opts,
+		ffmpeg:  ffmpeg,
+		sem:     make(chan struct{}, opts.jobs),
+		prog:    newProgress(),
+		mode:    opts.mode(),
+		multi:   len(files) > 1,
+		ffprobe: probePath,
+	}
+	recordings, work := 0, 0.0
 	for _, d := range decks {
 		if d == nil {
 			continue
 		}
 		sel, _ := selectSlides(d.slides, opts.slides)
+		var clips []clip
 		for _, s := range sel {
-			total += len(s.clips)
+			clips = append(clips, s.clips...)
+		}
+		recordings += len(clips)
+		if len(clips) > 0 {
+			t, _ := r.budget(clips)
+			work += t
 		}
 	}
+	r.prog.setTotal(work)
 
-	r := &runner{
-		opts:   opts,
-		ffmpeg: ffmpeg,
-		sem:    make(chan struct{}, opts.jobs),
-		prog:   newProgress(total),
-		mode:   opts.mode(),
-		multi:  len(files) > 1,
-		ffprobe: probePath,
-	}
-	compression := "on"
+	compression := green("on")
 	if opts.noCompress {
-		compression = "off"
+		compression = yellow("off")
 	}
-	fmt.Printf("%d presentation(s), %d recording(s), %d parallel ffmpeg process(es), mode: %s, compression: %s\n",
-		len(files), total, opts.jobs, r.mode, compression)
+	fmt.Printf("%s presentation(s)  %s  %s recording(s)  %s  %s parallel  %s  mode %s  %s  compression %s\n\n",
+		bold(fmt.Sprint(len(files))), dim("|"), bold(fmt.Sprint(recordings)), dim("|"),
+		bold(fmt.Sprint(opts.jobs)), dim("|"), bold(r.mode), dim("|"), compression)
 	go r.prog.run()
 
 	// Step 2: process presentations concurrently. All of them share the same
@@ -197,7 +230,7 @@ func run() int {
 			select {
 			case deckGate <- struct{}{}:
 			case <-ctx.Done():
-				results[i] = result{input: d.path, err: ctx.Err()}
+				results[i] = result{input: d.path, err: errors.New("interrupted")}
 				return
 			}
 			defer func() { <-deckGate }()
@@ -216,13 +249,17 @@ func run() int {
 			outputs += len(res.outputs)
 		}
 	}
-	fmt.Printf("done: %d of %d presentation(s) succeeded, %d file(s) written, %.1fs\n",
-		len(files)-failed, len(files), outputs, time.Since(started).Seconds())
-	if ctx.Err() != nil {
+	summary := fmt.Sprintf("%d of %d presentation(s) succeeded, %d file(s) written in %s",
+		len(files)-failed, len(files), outputs, formatDuration(time.Since(started)))
+	fmt.Println()
+	switch {
+	case ctx.Err() != nil:
+		fmt.Printf("%s %s\n", yellow("!"), yellow(bold("interrupted: ")+summary))
 		return 130
-	}
-	if failed > 0 {
+	case failed > 0:
+		fmt.Printf("%s %s\n", red(cross), red(bold(summary)))
 		return 1
 	}
+	fmt.Printf("%s %s\n", green(tick), green(bold(summary)))
 	return 0
 }
