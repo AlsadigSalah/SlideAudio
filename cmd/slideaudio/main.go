@@ -31,7 +31,8 @@ Flags:
                    <name>-<input name>.mp3
   -c               Combine the recordings into one file, in slide order.
   -s               Save every recording as its own file.
-  -<n>,<m>,...     Only these slides, for example -3,5,7 or -2-6 or -1,4-6.
+  -<n>,<m>,...     Only these slides, for example -3,5,7 or -1,4-6.
+                   A range: -2-6 or -2,..,6 (every slide from 2 to 6).
                    Saved as separate files, or combined if -c is also given.
                    In PowerShell put quotes around it: "-3,5,7"
   -j <n>           Parallel ffmpeg processes (default: number of CPU cores).
@@ -49,7 +50,7 @@ Examples:
   slideaudio lecture.pptx
   slideaudio -s lecture.pptx
   slideaudio -3,5,7 lecture.pptx
-  slideaudio -c -2-6 -o highlights lecture.pptx
+  slideaudio -c -2,..,6 -o highlights lecture.pptx
   slideaudio --no-compress lecture.pptx
   slideaudio ./lectures
   slideaudio a.pptx b.pptx ./more-lectures

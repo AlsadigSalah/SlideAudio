@@ -34,7 +34,7 @@ $('file').onchange=async e=>{
   for(const deck of results.filter(Boolean)){
     decks.push(deck);
     deck.sum=el('summary');
-    const d=el('details',{className:'card pop',open:results.length===1},deck.sum);
+    const d=el('details',{className:'card pop'},deck.sum);
     for(const c of deck.clips){c.box=el('input',{type:'checkbox',checked:true,onchange:sync});d.append(el('label',{},c.box,` Slide ${c.slide}: ${c.name}`),el('br'))}
     $('list').append(d);
   }

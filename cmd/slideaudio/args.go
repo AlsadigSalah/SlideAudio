@@ -138,12 +138,30 @@ func parseArgs(args []string) (*options, error) {
 	return o, nil
 }
 
-// parseSlideSpec turns "3,5-7" into [3 5 6 7].
+// parseSlideSpec turns "3,5-7" into [3 5 6 7] and "2,..,5" into [2 3 4 5].
 func parseSlideSpec(spec string) ([]int, error) {
+	var parts []string
+	for _, p := range strings.Split(spec, ",") {
+		if p = strings.TrimSpace(p); p != "" {
+			parts = append(parts, p)
+		}
+	}
 	var out []int
-	for _, part := range strings.Split(spec, ",") {
-		part = strings.TrimSpace(part)
-		if part == "" {
+	for i := 0; i < len(parts); i++ {
+		part := parts[i]
+		if part == ".." || part == "..." || part == "…" {
+			if len(out) == 0 || i+1 >= len(parts) {
+				return nil, errors.New("a range like -2,..,5 needs a number on each side of the dots")
+			}
+			lo := out[len(out)-1]
+			hi, err := strconv.Atoi(parts[i+1])
+			if err != nil || hi < lo || hi-lo > 10000 {
+				return nil, fmt.Errorf("invalid range end %q after %d", parts[i+1], lo)
+			}
+			for n := lo + 1; n <= hi; n++ {
+				out = append(out, n)
+			}
+			i++
 			continue
 		}
 		if lo, hi, ok := strings.Cut(part, "-"); ok {

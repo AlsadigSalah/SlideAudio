@@ -28,7 +28,7 @@ The banner appears, in a white-to-cyan-to-green gradient, every time the tool ru
 - **Exact joins.** Recordings are decoded in parallel and encoded once, so there are no gaps between slides.
 - **Small by default.** Mono 16 kHz 32 kbps MP3, about 0.25 MB per minute of speech. `--no-compress` keeps the original audio instead.
 - **Clear output.** Colored messages with ticks and crosses, a progress bar with time left, and times that switch to minutes after 59 seconds. The bar reaches 100% only when the files are written.
-- **Tolerant.** Presentations with a wrong zip checksum (which PowerPoint accepts) are processed with a warning.
+- **Tolerant.** Presentations with a wrong zip checksum (which PowerPoint accepts) are processed normally. If a recording is really damaged, ffmpeg reports it.
 
 ## Requirements
 
@@ -155,7 +155,8 @@ slideaudio [flags] <input>...
 | `-o <name>` | Name of the output file. Default: same as the input file. |
 | `-c` | Combine the recordings into one file, in slide order. |
 | `-s` | Save every recording as its own file. |
-| `-<n>,<m>,...` | Only these slides, for example `-3,5,7`, `-2-6` or `-1,4-6`. Saved as separate files, or combined if `-c` is also given. Spaces after the commas also work: `-3, 5, 7`. |
+| `-<n>,<m>,...` | Only these slides, for example `-3,5,7` or `-1,4-6`. Saved as separate files, or combined if `-c` is also given. Spaces after the commas also work: `-3, 5, 7`. |
+| `-2,..,6` | A range: every slide from 2 to 6. `-2-6` means the same, and the two styles can be mixed: `-1,3,..,6,9`. |
 | `-j <n>` | Number of parallel ffmpeg processes. Default: number of CPU cores. |
 | `-b <kbps>` | MP3 bitrate. Default: `32k`. |
 | `--no-compress` | Keep the original audio instead of making small MP3 files (see below). |
@@ -170,7 +171,7 @@ With no mode flag, the recordings of each presentation are **combined**. `-c` an
 slideaudio lecture.pptx                        # lecture.mp3, everything combined
 slideaudio -s lecture.pptx                     # lecture-slide01.mp3, lecture-slide02.mp3, ...
 slideaudio -3,5,7 lecture.pptx                 # only slides 3, 5 and 7, as separate files
-slideaudio -c -2-6 -o highlights lecture.pptx  # slides 2 to 6 combined into highlights.mp3
+slideaudio -c -2,..,6 -o highlights lecture.pptx  # slides 2 to 6 combined into highlights.mp3
 slideaudio --no-compress lecture.pptx          # original quality, no re-encoding where possible
 slideaudio ./lectures                          # every presentation in the folder
 slideaudio a.pptx b.pptx ./more                # files and folders together
@@ -229,7 +230,7 @@ Successes are green with a tick, errors red with a cross, warnings and times yel
 
 - **A presentation is all or nothing.** If one recording cannot be converted, that presentation produces no output and the error is reported. Other presentations are not affected.
 - **Slides without recordings** are skipped. If you ask for a slide that has none (or does not exist), you get a note and the rest continue.
-- **Zip checksum mismatches are tolerated.** Some programs write a wrong checksum for data that is fine, and PowerPoint ignores it. The tool prints a warning and carries on. `unzip -t file.pptx` shows which entries have it.
+- **Zip checksum mismatches are ignored.** Some programs write a wrong checksum for data that is fine, and PowerPoint ignores it. The tool carries on silently and leaves it to ffmpeg, which reports an error only if the audio itself is damaged. `unzip -t file.pptx` shows which entries have the mismatch.
 - **Exit codes:** `0` success, `1` at least one presentation failed, `2` bad arguments or ffmpeg missing, `130` interrupted.
 - **The banner** is printed every time. When output is not a terminal (for example redirected to a file) it is printed without colors.
 

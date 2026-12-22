@@ -20,6 +20,10 @@ func TestParseArgs(t *testing.T) {
 		{"slides with -c combine", []string{"-c", "-3,5", "a.pptx"}, []int{3, 5}, "combine", "", []string{"a.pptx"}},
 		{"spaces after commas", []string{"-3,", "5,", "7", "a.pptx"}, []int{3, 5, 7}, "separate", "", []string{"a.pptx"}},
 		{"range", []string{"-2-4", "a.pptx"}, []int{2, 3, 4}, "separate", "", []string{"a.pptx"}},
+		{"dots range", []string{"-2,..,5", "a.pptx"}, []int{2, 3, 4, 5}, "separate", "", []string{"a.pptx"}},
+		{"dots range with spaces", []string{"-2,", "..,", "5", "a.pptx"}, []int{2, 3, 4, 5}, "separate", "", []string{"a.pptx"}},
+		{"dots after another number", []string{"-1,3,..,6", "a.pptx"}, []int{1, 3, 4, 5, 6}, "separate", "", []string{"a.pptx"}},
+		{"dots range then more", []string{"-c", "-2,..,4,8", "a.pptx"}, []int{2, 3, 4, 8}, "combine", "", []string{"a.pptx"}},
 		{"mixed list", []string{"-1,4-6", "a.pptx"}, []int{1, 4, 5, 6}, "separate", "", []string{"a.pptx"}},
 		{"duplicates removed", []string{"-3,3,2", "a.pptx"}, []int{2, 3}, "separate", "", []string{"a.pptx"}},
 		{"output name", []string{"-o", "talk.mp3", "a.pptx"}, nil, "combine", "talk", []string{"a.pptx"}},
@@ -54,6 +58,8 @@ func TestParseArgsErrors(t *testing.T) {
 		{"-x", "a.pptx"},
 		{"-o"},
 		{"-b", "fast", "a.pptx"},
+		{"-2,..", "a.pptx"},
+		{"-5,..,2", "a.pptx"},
 	} {
 		if _, err := parseArgs(args); err == nil {
 			t.Errorf("expected an error for %v", args)

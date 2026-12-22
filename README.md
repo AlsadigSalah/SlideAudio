@@ -132,7 +132,7 @@ go build -o slideaudio ./cmd/slideaudio
 ./slideaudio lecture.pptx
 ```
 
-See the [command-line guide](cmd/slideaudio/README.md) for installation on Windows, macOS, Linux and Termux for Android, every option, and troubleshooting. Ready-made programs for each system are attached to the [Releases](https://github.com/alsadigsalah/SlideAudio/releases) page whenever a version tag such as `v1.0.0` is pushed.
+See the [command-line guide](cmd/slideaudio/README.md) for installation on Windows, macOS, Linux and Termux for Android, every option, and troubleshooting. Ready-made programs for each system are attached to the [Releases](https://github.com/alsadigsalah/SlideAudio/releases) page whenever a version tag such as `v1.0.0` is pushed. See [RELEASING.md](RELEASING.md) for how to publish a version.
 
 ## Roadmap
 

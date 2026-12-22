@@ -87,9 +87,9 @@ func joinArgs(out, bitrate, title string) []string {
 }
 
 // extractTo copies one file out of the presentation. A checksum mismatch is not
-// treated as fatal: the data has been fully read, PowerPoint accepts such files,
-// and ffmpeg will report it if the audio really is damaged. The first result
-// says whether there was a mismatch.
+// treated as an error: the data has been fully read, PowerPoint accepts such
+// files, and ffmpeg reports it if the audio really is damaged. The first result
+// says whether there was a mismatch (nothing is shown about it).
 func extractTo(f *zip.File, dest string) (bool, error) {
 	rc, err := f.Open()
 	if err != nil {
@@ -110,13 +110,8 @@ func extractTo(f *zip.File, dest string) (bool, error) {
 }
 
 func (r *runner) extract(c clip, dest string) error {
-	bad, err := extractTo(c.file, dest)
-	if err != nil {
+	if _, err := extractTo(c.file, dest); err != nil {
 		return fmt.Errorf("cannot extract %s: %v", c.file.Name, err)
-	}
-	if bad {
-		r.prog.logf("  %s %s", yellow("warning:"), yellow(fmt.Sprintf("%s: %s has a checksum mismatch in the zip (PowerPoint accepts this); using it anyway",
-			filepath.Base(c.deck), c.file.Name)))
 	}
 	return nil
 }

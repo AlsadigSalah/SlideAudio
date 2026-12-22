@@ -33,6 +33,10 @@ has talk-slide03-1.mp3; has talk-slide03-2.mp3; has talk-slide05.mp3
 echo "-3, 5 with spaces after the comma"
 fresh; "$BIN" -3, 5 "$W/talk.pptx" >/dev/null; has talk-slide05.mp3
 
+echo "-2,..,4: every slide from 2 to 4"
+fresh; "$BIN" -c -3,..,5 "$W/talk.pptx" >/dev/null; has talk-slides-3-5.mp3; len talk-slides-3-5.mp3 7.53
+fresh; "$BIN" -3,..,5 "$W/talk.pptx" >/dev/null; has talk-slide03-1.mp3; has talk-slide04.mp3; has talk-slide05.mp3
+
 echo "-c -3,5: specific slides combined"
 fresh; "$BIN" -c -3,5 "$W/talk.pptx" >/dev/null; has talk-slides-3_5.mp3; len talk-slides-3_5.mp3 5.53
 
@@ -68,10 +72,10 @@ has talk-slide01.wav; has talk-slide03-1.m4a; has talk-slide03-2.wav; has talk-s
 echo "--no-compress -c -3,5, mixed"
 fresh; "$BIN" --no-compress -c -3,5 "$W/talk.pptx" >/dev/null; has talk-slides-3_5.wav; len talk-slides-3_5.wav 5.53
 
-echo "a recording with a wrong zip checksum is still processed"
+echo "a recording with a wrong zip checksum is processed quietly"
 fresh; python3 testdata/make_fixture.py "$W/talk.pptx" --bad-crc >/dev/null
 unzip -tq "$W/talk.pptx" >/dev/null 2>&1 && bad "fixture should have a checksum error" || ok "fixture has a checksum error"
-"$BIN" "$W/talk.pptx" 2>&1 | grep -q "checksum mismatch" && ok "warning shown" || bad "no warning shown"
+out=$("$BIN" "$W/talk.pptx" 2>&1); echo "$out" | grep -qi "checksum" && bad "a checksum message was shown" || ok "no checksum message"
 has talk.mp3; len talk.mp3 9.53
 
 echo "a wildcard is expanded by the tool itself"
