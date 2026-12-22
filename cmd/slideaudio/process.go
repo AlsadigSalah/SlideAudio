@@ -349,8 +349,13 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 	switch {
 	case r.mode == "separate":
 		w := widthFor(d.slides)
+		outDir := filepath.Join(dir, base) // one folder per presentation
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			res.err = err
+			return res
+		}
 		for i, c := range clips {
-			final := filepath.Join(dir, separateName(base, c, w))
+			final := filepath.Join(outDir, separateName(base, c, w))
 			if err := os.Rename(parts[i], final); err != nil {
 				res.err = err
 				return res
@@ -617,8 +622,13 @@ func (r *runner) report(res result) {
 		return
 	}
 	target := filepath.Base(res.outputs[0])
-	if len(res.outputs) > 1 {
-		target = fmt.Sprintf("%d files (%s ... %s)", len(res.outputs), filepath.Base(res.outputs[0]), filepath.Base(res.outputs[len(res.outputs)-1]))
+	if r.mode == "separate" {
+		folder := filepath.Base(filepath.Dir(res.outputs[0])) + "/"
+		if len(res.outputs) == 1 {
+			target = folder + target
+		} else {
+			target = fmt.Sprintf("%s (%d files)", folder, len(res.outputs))
+		}
 	}
 	r.prog.logf("%s %s %s %s  %s %s", green(tick), name, dim(arrow), cyan(target),
 		dim(fmt.Sprintf("[%d recordings, %s]", res.clips, humanSize(res.bytes))), yellow(formatDuration(res.elapsed)))

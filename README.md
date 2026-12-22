@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="og-image.jpg" alt="Slide Audio: turn your PowerPoint recordings into one audio file" width="720">
+<img src="docs/banner.webp" alt="Slide Audio: turn your PowerPoint recordings into one audio file" width="720">
 
 # Slide Audio
 
@@ -105,6 +105,7 @@ Your presentations are processed only in your browser. Nothing is uploaded and n
 | `manifest.json` | Installable app settings |
 | `plain.js` | Output without compression (joining WAV and M4A, converting mixed formats) |
 | `og-image.jpg` | Preview image for shared links |
+| `docs/banner.webp` | Banner image shown at the top of this README |
 | `cmd/slideaudio/` | The [command-line tool](cmd/slideaudio/README.md) (Go) |
 | `go.mod` | Go module file for the command-line tool |
 | `.github/workflows/` | Automatic tests and release builds for the command-line tool |

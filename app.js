@@ -177,4 +177,17 @@ $('audio').onclick=async()=>{
   decks.forEach(d=>d.clips.forEach(c=>{c.data=c.m=c.w=null}));prefBytes=0;prefetch=Promise.resolve();
   lock?.release?.();busy(false);
 };
+// Keep the title on one line: shrink it until it fits the space it has
+const ttl=$('ttl');
+function fitTitle(){
+  ttl.style.fontSize='';
+  let size=parseFloat(getComputedStyle(ttl).fontSize);
+  for(let i=0;i<8&&ttl.scrollWidth>ttl.clientWidth+0.5&&size>12;i++){
+    size=Math.max(12,size*ttl.clientWidth/ttl.scrollWidth-0.3);ttl.style.fontSize=size+'px';
+  }
+}
+fitTitle();
+addEventListener('resize',fitTitle);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fitTitle);
+if(window.ResizeObserver){let w=0;new ResizeObserver(()=>{const x=ttl.parentElement.clientWidth;if(x!==w){w=x;fitTitle()}}).observe(ttl.parentElement)}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js');

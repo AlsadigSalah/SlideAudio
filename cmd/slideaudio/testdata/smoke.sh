@@ -21,21 +21,21 @@ fresh; "$BIN" "$W/talk.pptx" >/dev/null; has talk.mp3; len talk.mp3 9.53
 
 echo "-s: every recording on its own"
 fresh; "$BIN" -s "$W/talk.pptx" >/dev/null
-for f in talk-slide01 talk-slide03-1 talk-slide03-2 talk-slide04 talk-slide05; do has $f.mp3; done
-[ -f "$W/talk-slide02.mp3" ] && bad "slide 2 has no recording but a file was made" || ok "no file for the slide without a recording"
-len talk-slide03-1.mp3 3.02; len talk-slide03-2.mp3 1.0
+for f in talk-slide01 talk-slide03-1 talk-slide03-2 talk-slide04 talk-slide05; do has talk/$f.mp3; done
+[ -f "$W/talk/talk-slide02.mp3" ] && bad "slide 2 has no recording but a file was made" || ok "no file for the slide without a recording"
+len talk/talk-slide03-1.mp3 3.02; len talk/talk-slide03-2.mp3 1.0
 
 echo "-3,5: specific slides, separate by default"
 fresh; "$BIN" -3,5 "$W/talk.pptx" >/dev/null
-has talk-slide03-1.mp3; has talk-slide03-2.mp3; has talk-slide05.mp3
-[ -f "$W/talk-slide01.mp3" ] && bad "unrequested slide 1 was made" || ok "slide 1 not made"
+has talk/talk-slide03-1.mp3; has talk/talk-slide03-2.mp3; has talk/talk-slide05.mp3
+[ -f "$W/talk/talk-slide01.mp3" ] && bad "unrequested slide 1 was made" || ok "slide 1 not made"
 
 echo "-3, 5 with spaces after the comma"
-fresh; "$BIN" -3, 5 "$W/talk.pptx" >/dev/null; has talk-slide05.mp3
+fresh; "$BIN" -3, 5 "$W/talk.pptx" >/dev/null; has talk/talk-slide05.mp3
 
 echo "-2,..,4: every slide from 2 to 4"
 fresh; "$BIN" -c -3,..,5 "$W/talk.pptx" >/dev/null; has talk-slides-3-5.mp3; len talk-slides-3-5.mp3 7.53
-fresh; "$BIN" -3,..,5 "$W/talk.pptx" >/dev/null; has talk-slide03-1.mp3; has talk-slide04.mp3; has talk-slide05.mp3
+fresh; "$BIN" -3,..,5 "$W/talk.pptx" >/dev/null; has talk/talk-slide03-1.mp3; has talk/talk-slide04.mp3; has talk/talk-slide05.mp3
 
 echo "-c -3,5: specific slides combined"
 fresh; "$BIN" -c -3,5 "$W/talk.pptx" >/dev/null; has talk-slides-3_5.mp3; len talk-slides-3_5.mp3 5.53
@@ -67,7 +67,7 @@ fresh mp3; "$BIN" --no-compress "$W/talk.pptx" >/dev/null; has talk.mp3; len tal
 
 echo "--no-compress -s, mixed: each recording saved as recorded"
 fresh; "$BIN" --no-compress -s "$W/talk.pptx" >/dev/null
-has talk-slide01.wav; has talk-slide03-1.m4a; has talk-slide03-2.wav; has talk-slide04.mp3; has talk-slide05.m4a
+has talk/talk-slide01.wav; has talk/talk-slide03-1.m4a; has talk/talk-slide03-2.wav; has talk/talk-slide04.mp3; has talk/talk-slide05.m4a
 
 echo "--no-compress -c -3,5, mixed"
 fresh; "$BIN" --no-compress -c -3,5 "$W/talk.pptx" >/dev/null; has talk-slides-3_5.wav; len talk-slides-3_5.wav 5.53
@@ -80,6 +80,13 @@ has talk.mp3; len talk.mp3 9.53
 
 echo "a wildcard is expanded by the tool itself"
 fresh; cp "$W/talk.pptx" "$W/two.pptx"; "$BIN" "$W/*.pptx" >/dev/null; has talk.mp3; has two.mp3
+
+echo "-s with several presentations: one folder each"
+fresh; cp "$W/talk.pptx" "$W/two.pptx"; "$BIN" -s "$W/talk.pptx" "$W/two.pptx" >/dev/null
+has talk/talk-slide01.mp3; has two/two-slide01.mp3; [ -f "$W/talk-slide01.mp3" ] && bad "file left outside its folder" || ok "nothing left outside the folders"
+echo "-s on a folder of presentations"
+fresh; mkdir "$W/more"; cp "$W/talk.pptx" "$W/more/a.pptx"; cp "$W/talk.pptx" "$W/more/b.pptx"; "$BIN" -s "$W/more" >/dev/null
+has more/a/a-slide01.mp3; has more/b/b-slide05.mp3
 
 echo "mistakes are reported"
 fresh; "$BIN" -c -s "$W/talk.pptx" >/dev/null 2>&1; [ $? -eq 2 ] && ok "-c with -s rejected" || bad "-c with -s accepted"

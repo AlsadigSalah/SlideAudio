@@ -206,11 +206,15 @@ func (r *runner) processRaw(ctx context.Context, d *deck, selected []slide, clip
 	// Separate files: each recording as it was recorded.
 	if r.mode == "separate" {
 		w := widthFor(d.slides)
+		outDir := filepath.Join(dir, base) // one folder per presentation
+		if err := os.MkdirAll(outDir, 0o755); err != nil {
+			return nil, "", err
+		}
 		var outputs []string
 		converted := false
 		for i, c := range clips {
 			name := strings.TrimSuffix(separateName(base, c, w), ".mp3") + items[i].ext
-			final := filepath.Join(dir, name)
+			final := filepath.Join(outDir, name)
 			if err := os.Rename(items[i].path, final); err != nil {
 				return nil, "", err
 			}

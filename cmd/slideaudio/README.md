@@ -183,12 +183,14 @@ slideaudio "*.pptx"                            # wildcard
 | Command | Output |
 |---|---|
 | `lecture.pptx` | `lecture.mp3` |
-| `-s lecture.pptx` | `lecture-slide01.mp3`, `lecture-slide03-1.mp3`, `lecture-slide03-2.mp3`, ... (a number is added after the slide only when a slide has several recordings) |
-| `-3,5 lecture.pptx` | `lecture-slide03.mp3`, `lecture-slide05.mp3` |
+| `-s lecture.pptx` | A folder `lecture/` next to the presentation, containing `lecture-slide01.mp3`, `lecture-slide03-1.mp3`, `lecture-slide03-2.mp3`, ... (a number is added after the slide only when a slide has several recordings) |
+| `-3,5 lecture.pptx` | `lecture/lecture-slide03.mp3`, `lecture/lecture-slide05.mp3` (specific slides are separate files, so they get the folder too) |
 | `-c -3,5 lecture.pptx` | `lecture-slides-3_5.mp3` (consecutive slides are written as `3-5`) |
-| `-o talk lecture.pptx` | `talk.mp3` (or `talk-slide03.mp3` with `-s`) |
-| `-o talk a.pptx b.pptx` | `talk-a.mp3`, `talk-b.mp3` (the name becomes a prefix when there are several inputs) |
+| `-o talk lecture.pptx` | `talk.mp3` (or `talk/talk-slide03.mp3` with `-s`) |
+| `-o talk a.pptx b.pptx` | `talk-a.mp3`, `talk-b.mp3` (the name becomes a prefix when there are several inputs; with `-s` they go into folders `talk-a/` and `talk-b/`) |
 | `--no-compress lecture.pptx` | `lecture.wav`, `lecture.m4a` or similar, depending on the recordings |
+
+**Separate files get their own folder.** With `-s` (or a slide list), each presentation's recordings are saved in a subfolder next to the presentation, named after it. A folder of presentations gives one subfolder per presentation, so recordings from different files never mix.
 
 Slide numbers have leading zeros (`slide03`) so files sort correctly. Existing files with the same name are overwritten.
 
@@ -212,6 +214,7 @@ Each presentation gets a line like this when it finishes, followed by a summary:
 
 ```
 ✔ lecture.pptx → lecture.mp3  [21 recordings, 3.4 MB]  4.2s
+✔ talk.pptx → talk/ (21 files)  [21 recordings, 3.4 MB]  3.1s       (with -s)
 ✔ 1 of 1 presentation(s) succeeded, 1 file(s) written in 4.2s
 ```
 
