@@ -141,7 +141,7 @@ func (r *runner) parallel(ctx context.Context, n int, fn func(ctx context.Contex
 }
 
 func (r *runner) prepareRaw(ctx context.Context, c clip, tmp string, i int) (rawClip, error) {
-	raw := filepath.Join(tmp, fmt.Sprintf("raw-%05d%s", i, filepath.Ext(c.file.Name)))
+	raw := filepath.Join(tmp, fmt.Sprintf("raw-%05d%s", i, safeExt(c.file.Name)))
 	if err := r.extract(c, raw); err != nil {
 		return rawClip{}, err
 	}

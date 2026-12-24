@@ -122,3 +122,19 @@ func TestSig(t *testing.T) {
 		t.Error("different sample rates should give different signatures")
 	}
 }
+
+func TestSafeExt(t *testing.T) {
+	cases := map[string]string{
+		"ppt/media/media1.m4a": ".m4a",
+		"ppt/media/clip.WAV":   ".wav",
+		"ppt/media/noext":      "",
+		"ppt/media/a.wav:evil": "",
+		"ppt/media/a.toolongextension": "",
+		"ppt/media/a.w av":     "",
+	}
+	for name, want := range cases {
+		if got := safeExt(name); got != want {
+			t.Errorf("safeExt(%q) = %q, want %q", name, got, want)
+		}
+	}
+}

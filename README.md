@@ -32,7 +32,7 @@ It is built for students, teachers, and presenters who want to listen to a lectu
 | **Where it runs** | Your browser, offline after the first visit | Windows, macOS, Linux, and Android (Termux) |
 | **Open it** | [alsadigsalah.github.io/SlideAudio](https://alsadigsalah.github.io/SlideAudio/) | [`slideaudio`: install and usage guide](cmd/slideaudio/README.md) |
 
-Both do the same job and name their files in the same way. The rest of this page describes the web app.
+Both do the same job and name their files in a similar way. The rest of this page describes the web app.
 
 ## Features
 
@@ -84,12 +84,24 @@ Everything runs locally in your browser.
 - **WAV output can be large.** If every recording is WAV, they are joined as WAV (about 10 MB per minute). Long presentations may be too big for older phones, so switch compression on for those.
 - **Slides with several recordings** are included in order. Slides without audio are skipped.
 - **Very long presentations** use more memory, which can be a problem on older phones.
-- **Browsers:** developed and tested on Chrome for Android. Other modern browsers (Chrome, Edge, Firefox, Safari on iPhone) should work but have had less testing.
+- **Browsers:** developed and tested on Chrome for Android. It needs a reasonably recent browser: **Chrome or Edge 80+, Safari 16.4+ (iPhone and iPad need iOS 16.4 or later), or Firefox 113+**. Older ones show a message instead of working. Other modern browsers should work but have had less testing.
 - **First visit needs internet** to download the MP3 encoder and the fonts. After that, it works offline.
+- **Updates:** the app opens from its saved copy, so a new version appears the next time you open it after an update.
+- **Notifications** (when a job finishes in the background) work only where your browser supports them. Safari on iPhone offers them only for apps added to the Home Screen.
 
 ## Privacy
 
-Your presentations are processed only in your browser. Nothing is uploaded and nothing is tracked. The only network requests are the one-time downloads of the MP3 encoder (from jsDelivr) and the fonts (from Google Fonts). Finished audio is stored on your device, in the browser's own storage, and you can delete it from the menu panel inside the app.
+Your presentations are processed only in your browser. Nothing is uploaded and nothing is tracked. The only network requests besides loading the page itself are the one-time downloads of the MP3 encoder (from jsDelivr) and the fonts (from Google Fonts); those two services see an ordinary web request, as any website you visit would. Finished audio is stored on your device, in the browser's own storage, and you can delete it from the menu panel inside the app.
+
+### Self-host the encoder (optional)
+
+By default the MP3 encoder is downloaded once from the jsDelivr CDN. To avoid any third-party request, put a copy in the repository next to `index.html`:
+
+```bash
+curl -L https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js -o lame.min.js
+```
+
+The app uses `lame.min.js` from your own site when it is there and falls back to the CDN when it is not. Keep lamejs's LGPL license notice with the file if you publish it.
 
 ## Project structure
 
@@ -108,7 +120,10 @@ Your presentations are processed only in your browser. Nothing is uploaded and n
 | `docs/banner.webp` | Banner image shown at the top of this README |
 | `cmd/slideaudio/` | The [command-line tool](cmd/slideaudio/README.md) (Go) |
 | `go.mod` | Go module file for the command-line tool |
+| `CHANGELOG.md` | What each version contains |
+| `RELEASING.md` | How to publish a version of the command-line tool |
 | `.github/workflows/` | Automatic tests and release builds for the command-line tool |
+| `scripts/` | Scripts that build the command-line tool for every system |
 
 The web app is plain HTML, CSS, and JavaScript with **no build step and no dependencies to install**. The command-line tool uses only Go's standard library and needs ffmpeg installed.
 
@@ -142,11 +157,12 @@ See the [command-line guide](cmd/slideaudio/README.md) for installation on Windo
 
 ## Contributing
 
-Bug reports and ideas are welcome. Open an issue and include your browser, your phone model if relevant, and what you expected to happen. If a presentation does not work, note whether its recordings are `.wav` or `.m4a` (you can check by renaming the file to `.zip` and looking in `ppt/media`).
+Bug reports and ideas are welcome. To check your changes, run `go vet ./...`, `go test ./...` and `bash cmd/slideaudio/testdata/smoke.sh` for the command-line tool (details in its guide). Open an issue and include your browser, your phone model if relevant, and what you expected to happen. If a presentation does not work, note whether its recordings are `.wav` or `.m4a` (you can check by renaming the file to `.zip` and looking in `ppt/media`).
 
 ## Credits
 
-- [lamejs](https://github.com/zhuker/lamejs) for MP3 encoding (LGPL), loaded from a CDN.
+- [lamejs](https://github.com/zhuker/lamejs) for MP3 encoding in the web app (LGPL), loaded from a CDN, pinned to version 1.2.1.
+- [ffmpeg](https://ffmpeg.org/) (with the LAME encoder) for the command-line tool. It is run as a separate program and is not included in this repository.
 - [Nunito](https://fonts.google.com/specimen/Nunito) and [Playfair Display](https://fonts.google.com/specimen/Playfair+Display) from Google Fonts (SIL Open Font License).
 
 ## License

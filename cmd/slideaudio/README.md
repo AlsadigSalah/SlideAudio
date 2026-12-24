@@ -235,6 +235,8 @@ Successes are green with a tick, errors red with a cross, warnings and times yel
 - **Slides without recordings** are skipped. If you ask for a slide that has none (or does not exist), you get a note and the rest continue.
 - **Zip checksum mismatches are ignored.** Some programs write a wrong checksum for data that is fine, and PowerPoint ignores it. The tool carries on silently and leaves it to ffmpeg, which reports an error only if the audio itself is damaged. `unzip -t file.pptx` shows which entries have the mismatch.
 - **Exit codes:** `0` success, `1` at least one presentation failed, `2` bad arguments or ffmpeg missing, `130` interrupted.
+- **Temporary files** are kept in a hidden folder named `.slideaudio-...` next to the output and removed when the tool finishes, including after Ctrl-C. If the computer loses power mid-run, that folder can be deleted by hand.
+- **Only open presentations you trust.** Like any program that unpacks files, it reads whatever the presentation contains. Names inside the file are never used as paths on your disk.
 - **The banner** is printed every time. When output is not a terminal (for example redirected to a file) it is printed without colors.
 
 ## Troubleshooting
@@ -260,7 +262,7 @@ go test ./...                         # argument parsing, naming, sorting, forma
 bash cmd/slideaudio/testdata/smoke.sh # end to end, builds a sample presentation with real audio
 ```
 
-The smoke test needs `go`, `ffmpeg`, `ffprobe` and `python3`. `testdata/make_fixture.py` builds the sample presentation (WAV, M4A, MP3 and an MP4 with sound, with the slide order deliberately different from the file names).
+The smoke test needs `go`, `ffmpeg`, `ffprobe`, `python3` and `unzip`, and runs on Linux, macOS, or Windows with Git Bash or WSL. `testdata/make_fixture.py` builds the sample presentation (WAV, M4A, MP3 and an MP4 with sound, with the slide order deliberately different from the file names).
 
 ## Limitations
 

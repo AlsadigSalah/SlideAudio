@@ -1,4 +1,6 @@
-importScripts('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js');
+// Uses lame.min.js from this site when it has been added (see README, "Self-host the encoder"),
+// otherwise the pinned version from the jsDelivr CDN.
+try{importScripts('lame.min.js')}catch(e){importScripts('https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js')}
 function resample(x,from,to){
   if(from===to)return x;
   const n=Math.floor(x.length*to/from),o=new Float32Array(n),r=from/to;

@@ -3,6 +3,11 @@ let RATE=16000,compress=false,level='moderate';
 const LEVELS={low:{rate:22050,kbps:64,hint:'About 0.5 MB per minute'},moderate:{rate:16000,kbps:32,hint:'About 0.25 MB per minute'},high:{rate:16000,kbps:16,hint:'About 0.12 MB per minute'}};
 let decks=[],urls=[],lock,working=false,prefetch=Promise.resolve(),workerDec=true,POOL,prefBytes=0,tm;
 const say=t=>$('status').textContent=t;
+// Needs features that older browsers lack: explain instead of failing quietly
+if(typeof DecompressionStream==='undefined'||typeof HTMLDialogElement==='undefined'){
+  say('This browser is too old for Slide Audio. Please update it: Chrome or Edge 80+, Safari 16.4+, or Firefox 113+.');
+  $('file').disabled=true;
+}
 const el=(tag,props={},...kids)=>{const n=Object.assign(document.createElement(tag),props);n.append(...kids);return n};
 const busy=b=>{working=b;['file','audio','modeBtn','all','compress'].forEach(i=>$(i).disabled=b);document.querySelectorAll('.segb').forEach(x=>x.disabled=b)};
 const clear=()=>lib.clearMini();
@@ -12,7 +17,6 @@ function ring(p){ // undefined hides it, null spins, a number from 0 to 1 fills 
 }
 const focusOn=(n,block='center')=>requestAnimationFrame(()=>n.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth',block}));
 const left=s=>{s=Math.max(1,Math.round(s));return s>=60?`${Math.floor(s/60)} min ${s%60} secs left`:s===1?'1 sec left':`${s} secs left`};
-// Saved results (survive closing the app)
 function sync(){
   for(const d of decks){
     const n=d.clips.filter(c=>c.box.checked).length;
@@ -133,7 +137,8 @@ $('audio').onclick=async()=>{
     ring(0);say('Estimating time left…');
     tm=setInterval(()=>{if(run.eta!==null&&!away)say(left(run.eta-(performance.now()-run.etaAt)/1000))},1000);
     const advance=w=>{
-      doneW+=w;ring(Math.min(1,doneW/total)*0.9); // the last 10% is for showing the finished filesif(run.cancel)return;
+      doneW+=w;ring(Math.min(1,doneW/total)*0.9); // the last 10% is for showing the finished files
+      if(run.cancel)return;
       const now=performance.now(),rest=((now-start)/1000)*Math.max(0,total-doneW)/Math.max(doneW,1);
       run.eta=run.eta===null?rest:run.eta*.6+rest*.4;run.etaAt=now;if(!away)say(left(run.eta));
     };
@@ -171,7 +176,7 @@ $('audio').onclick=async()=>{
     const made=$('out').children.length;
     say((made?'Done. Your audio is ready.':'Nothing could be processed.')+(notes.length?' '+notes.join(' '):'')+(skipped.length?' Skipped: '+skipped.join(', '):''));
     if(made)focusOn($('out'),'start');
-    if(made&&document.hidden&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
+    if(made&&document.hidden&&'Notification' in window&&Notification.permission==='granted')new Notification('Slide Audio',{body:'Your audio is ready.'});
   }catch(err){say(err.message==='CANCELLED'?'Cancelled. Nothing was saved.':'Stopped: '+err.message)}
   clearInterval(tm);ring();$('ctl').hidden=true;if($('cdlg').open)$('cdlg').close();
   decks.forEach(d=>d.clips.forEach(c=>{c.data=c.m=c.w=null}));prefBytes=0;prefetch=Promise.resolve();

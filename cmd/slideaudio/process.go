@@ -109,6 +109,21 @@ func extractTo(f *zip.File, dest string) (bool, error) {
 	return bad, out.Close()
 }
 
+// safeExt returns the extension of a file name, or "" when it is not a plain
+// word such as .wav or .m4a. Names inside a presentation are not trusted.
+func safeExt(name string) string {
+	ext := strings.ToLower(filepath.Ext(name))
+	if len(ext) < 2 || len(ext) > 8 {
+		return ""
+	}
+	for _, c := range ext[1:] {
+		if (c < 'a' || c > 'z') && (c < '0' || c > '9') {
+			return ""
+		}
+	}
+	return ext
+}
+
 func (r *runner) extract(c clip, dest string) error {
 	if _, err := extractTo(c.file, dest); err != nil {
 		return fmt.Errorf("cannot extract %s: %v", c.file.Name, err)
@@ -321,7 +336,7 @@ func (r *runner) processDeck(ctx context.Context, d *deck) (res result) {
 				return
 			}
 			defer func() { <-r.sem }()
-			raw := filepath.Join(tmp, fmt.Sprintf("raw-%05d%s", i, filepath.Ext(c.file.Name)))
+			raw := filepath.Join(tmp, fmt.Sprintf("raw-%05d%s", i, safeExt(c.file.Name)))
 			out := filepath.Join(tmp, fmt.Sprintf("part-%05d%s", i, ext))
 			err := r.encodeClip(cctx, c, raw, out, direct, base)
 			os.Remove(raw)
