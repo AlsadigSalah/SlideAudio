@@ -7,7 +7,7 @@ First public release.
 ### Web app
 - Extracts the recordings from `.pptx` files in slide order and joins them into one file, or saves them separately.
 - Compression off by default (fastest, original quality); optional MP3 compression with Low, Moderate and High levels.
-- Joins WAV or M4A recordings without re-encoding; converts mixed formats to M4A (WAV on devices that cannot encode AAC).
+- Joins WAV or M4A recordings without re-encoding; converts mixed formats to M4A, or to MP3 in browsers without an AAC encoder (such as Firefox).
 - Works offline once opened, installable on Android and iPhone.
 - Finished-files panel with a built-in player (seek, speed, download, share).
 

@@ -72,7 +72,7 @@ A `.pptx` file is a ZIP archive. Slide Audio:
 1. Reads the ZIP directly in the browser (no libraries) and batches the small reads so large files open quickly.
 2. Reads `ppt/presentation.xml` and its relationships to get the true slide order.
 3. Finds each slide's audio relationships and loads the matching files from `ppt/media/`.
-4. **Without compression:** if all recordings share a format (WAV or M4A), they are joined as they are. Mixed formats are converted to AAC and joined as one M4A (about 1 MB per minute) using your device's own encoder. Recordings that already match are copied, not re-encoded. If a device cannot encode AAC, it falls back to WAV.
+4. **Without compression:** if all recordings share a format (WAV or M4A), they are joined as they are. Mixed formats are converted and joined as one file. Browsers that can encode AAC (such as Chrome on Android, Windows and macOS) make an M4A (about 1 MB per minute), copying recordings that already match. Firefox, and Chrome on desktop Linux, have no AAC encoder, so they make an MP3 (mono, about 0.5 MB per minute).
 5. **With compression:** each clip is decoded (WAV is read directly, AAC `.m4a` uses the browser's decoder), converted to mono, and encoded to MP3 in a pool of Web Workers, then joined in slide order.
 
 Everything runs locally in your browser.

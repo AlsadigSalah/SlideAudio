@@ -88,8 +88,8 @@ function pool(){
   const n=Math.max(2,Math.min(4,navigator.hardwareConcurrency||2)),ws=[],cbs={};let id=0;
   for(let i=0;i<n;i++){const w=new Worker('worker.js');w.pending=0;
     w.onmessage=({data})=>{w.pending--;const c=cbs[data.id];delete cbs[data.id];data.error?c.rej(Error(data.error)):c.res(data)};
-    w.onerror=()=>{for(const k in cbs)if(cbs[k].w===w){cbs[k].rej(Error('worker failed'));delete cbs[k]}};ws.push(w)}
-  return POOL={n,stop(){ws.forEach(w=>w.terminate());POOL=null},call:(msg,tr)=>new Promise((res,rej)=>{const w=ws.reduce((a,b)=>a.pending<=b.pending?a:b);w.pending++;cbs[++id]={res,rej,w};w.postMessage({...msg,id},tr)})};
+    w.onerror=()=>{w.dead=true;for(const k in cbs)if(cbs[k].w===w){cbs[k].rej(Error('worker failed'));delete cbs[k]}};ws.push(w)}
+  return POOL={n,stop(){ws.forEach(w=>w.terminate());POOL=null},call:(msg,tr)=>new Promise((res,rej)=>{const alive=ws.filter(x=>!x.dead);if(!alive.length){POOL=null;return rej(Error('worker failed'))}const w=alive.reduce((a,b)=>a.pending<=b.pending?a:b);w.pending++;cbs[++id]={res,rej,w};w.postMessage({...msg,id},tr)})};
 }
 const visible=()=>new Promise(r=>{const f=()=>{if(!document.hidden){document.removeEventListener('visibilitychange',f);r()}};document.addEventListener('visibilitychange',f)});
 async function keepAwake(){try{lock=await navigator.wakeLock?.request('screen')}catch{}}

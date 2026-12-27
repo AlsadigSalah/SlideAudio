@@ -2,7 +2,7 @@
 //   one recording            -> saved as recorded
 //   all the same WAV         -> joined as WAV (no re-encoding)
 //   all the same M4A (AAC)   -> joined as M4A (no re-encoding)
-//   anything else / mixed    -> converted to AAC and joined as M4A (WAV if the device cannot encode AAC)
+//   anything else / mixed    -> joined as M4A, or as MP3 where the browser cannot encode AAC
 const MIME={wav:'audio/wav',m4a:'audio/mp4',mp3:'audio/mpeg',mp4:'video/mp4'};
 const extOf=n=>(n.split('.').pop()||'').toLowerCase();
 const clipSecs=c=>c.w?c.w.len/(c.w.rate*c.w.ch*c.w.bits/8):c.m?c.m.frames.length*1024/c.m.rate:0;
@@ -95,6 +95,21 @@ async function joinAsM4a(cl,advance,wait,run){
   return {blob:muxM4a({asc:res.find(r=>!r.copied)?.asc||asc,rate:R,ch:C,frames}),dur:frames.length*1024/R};
 }
 
+// ---- Mixed formats to MP3, for browsers without an AAC encoder (all versions of Firefox) ----
+// Mono at 22 kHz and 64 kbps suits narration and keeps the encoding quick.
+async function joinAsMp3(cl,advance,wait,run){
+  const known=cl.map(rateOf),top=Math.max(...known,known.includes(0)?44100:0)||44100;
+  const R=top>=22050?22050:16000,res=new Array(cl.length);
+  await pooled(cl.length,pool().n,run,async i=>{
+    const d=await decodeChannels(cl[i],R,wait),n=d[0].length,x=new Int16Array(n);
+    for(let s=0;s<n;s++){let v=0;for(const f of d)v+=f[s];x[s]=Math.max(-1,Math.min(1,v/d.length))*32767}
+    const r=await pool().call({type:'mp3',pcm:x,rate:R,kbps:64},[x.buffer]);
+    res[i]={parts:r.parts,dur:n/R};advance(weightOf(cl[i]));
+  });
+  if(run.cancel)return null;
+  return {blob:new Blob(res.flatMap(r=>r.parts),{type:'audio/mpeg'}),dur:res.reduce((s,r)=>s+r.dur,0)};
+}
+
 async function plainFlow(groups,advance,run,wait,skipped){
   const outs=[],notes=new Set();
   for(const g of groups.values()){
@@ -112,18 +127,14 @@ async function plainFlow(groups,advance,run,wait,skipped){
         outs.push({name:g.name+'.m4a',blob:muxM4a({...cl[0].m,frames:cl.flatMap(c=>c.m.frames)}),dur:cl.reduce((s,c)=>s+clipSecs(c),0)});
         advance(weight);
       }else{
-        let r=null;
+        // M4A where the browser can encode AAC, otherwise MP3. WAV only if neither works.
+        let r=null,ext='m4a';
         try{r=await joinAsM4a(cl,advance,wait,run)}catch{r=null}
+        if(!r&&!run.cancel){ext='mp3';try{r=await joinAsMp3(cl,advance,wait,run)}catch{r=null}}
+        if(!r&&!run.cancel){ext='wav';r=await joinAsWav(cl,advance,wait,run)}
         if(run.cancel)break;
-        if(r){
-          outs.push({name:g.name+'.m4a',blob:r.blob,dur:r.dur});
-          notes.add('These recordings could not be joined as they are, so they were converted and joined as M4A.');
-        }else{
-          r=await joinAsWav(cl,advance,wait,run);
-          if(run.cancel)break;
-          outs.push({name:g.name+'.wav',blob:r.blob,dur:r.dur});
-          notes.add('These recordings could not be joined as they are, and this device cannot make M4A, so they were joined as WAV.');
-        }
+        outs.push({name:`${g.name}.${ext}`,blob:r.blob,dur:r.dur});
+        notes.add('These recordings could not be joined as they are, so they were converted and joined as '+ext.toUpperCase()+'.');
       }
     }catch{skipped.push(g.name)}
   }

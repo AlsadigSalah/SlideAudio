@@ -1,4 +1,4 @@
-const C='slide-audio-v22';
+const C='slide-audio-v23';
 const CORE=['./','index.html','app.js','library.js','pptx.js','m4a.js','plain.js','worker.js','manifest.json','icon-192.png','icon-512.png'];
 const LAME='https://cdn.jsdelivr.net/npm/lamejs@1.2.1/lame.min.js';
 // The app itself must be saved for the install to succeed. The MP3 encoder is saved on a best-effort
